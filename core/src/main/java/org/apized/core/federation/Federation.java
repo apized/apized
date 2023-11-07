@@ -25,15 +25,4 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @Target({ElementType.FIELD, ElementType.METHOD})
 @Retention(RUNTIME)
 public @interface Federation {
-  /**
-   * @return The slug of the API this references
-   */
-  String value();
-
-  /**
-   * @return The type this is referencing
-   */
-  String type();
-
-  String uri();
 }
