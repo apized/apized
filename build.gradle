@@ -32,6 +32,10 @@ allprojects {
 }
 
 subprojects {
+  if (name == 'apized-bom') {
+    return
+  }
+
   apply plugin: 'groovy'
   apply plugin: 'java-library'
 

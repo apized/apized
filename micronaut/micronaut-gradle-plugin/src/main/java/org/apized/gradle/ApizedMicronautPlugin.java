@@ -59,19 +59,23 @@ public class ApizedMicronautPlugin implements Plugin<Project> {
         project.getDependencies().add("compileOnly", "org.projectlombok:lombok:1.18.30");
       });
 
-      //replace with either jitpack or simply remove (and add on the docs that the packages are available via jitpack
+      // Repository credentials belong in the consuming build, not in the plugin.
       project.getRepositories().maven(r -> {
         r.setName("Apized GitHub Repository");
         r.setUrl("https://maven.pkg.github.com/apized/apized");
-        r.credentials(c -> {
-          c.setUsername("apized-bot");
-          c.setPassword("gh" +
-            "p_x9oqph1jm" +
-            "81lnHg4QMQA" +
-            "o3M1XkxcM72X" +
-            "1nAx");
-        });
       });
+
+      Object apizedPlatform = project.getDependencies().platform(
+        String.format("org.apized:apized-bom:%s", apizedVersion));
+      project.getDependencies().add("implementation", apizedPlatform);
+      project.getDependencies().add("compileOnly", project.getDependencies().platform(
+        String.format("org.apized:apized-bom:%s", apizedVersion)));
+      project.getDependencies().add("testCompileOnly", project.getDependencies().platform(
+        String.format("org.apized:apized-bom:%s", apizedVersion)));
+      project.getDependencies().add("annotationProcessor", project.getDependencies().platform(
+        String.format("org.apized:apized-bom:%s", apizedVersion)));
+      project.getDependencies().add("testAnnotationProcessor", project.getDependencies().platform(
+        String.format("org.apized:apized-bom:%s", apizedVersion)));
 
       MicronautExtension micronaut = project.getExtensions().getByType(MicronautExtension.class);
       micronaut.runtime("netty");

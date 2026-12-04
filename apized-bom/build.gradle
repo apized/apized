@@ -1,0 +1,42 @@
+plugins {
+  id 'java-platform'
+  id 'maven-publish'
+}
+
+dependencies {
+  constraints {
+    api project(':core')
+    api project(':distributed-lock')
+    api project(':test')
+    api project(':tracing')
+    api project(':micronaut:micronaut-core')
+    api project(':micronaut:micronaut-distributed-lock')
+    api project(':micronaut:micronaut-test')
+    api project(':micronaut:micronaut-tracing')
+    api project(':micronaut:micronaut-messaging-rabbitmq')
+    api project(':micronaut:micronaut-mcp')
+    api project(':spring:spring-core')
+    api project(':spring:spring-distributed-lock')
+    api project(':spring:spring-test')
+    api project(':spring:spring-tracing')
+    api project(':spring:spring-mcp')
+  }
+}
+
+publishing {
+  repositories {
+    maven {
+      name = 'GitHubPackages'
+      url = uri('https://maven.pkg.github.com/apized/apized')
+      credentials {
+        username = System.getenv('GITHUB_ACTOR')
+        password = System.getenv('GITHUB_TOKEN')
+      }
+    }
+  }
+  publications {
+    maven(MavenPublication) {
+      from components.javaPlatform
+    }
+  }
+}
