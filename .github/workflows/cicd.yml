@@ -26,6 +26,8 @@ jobs:
           distribution: 'adopt'
       - name: Run tests
         run: ./gradlew clean testCodeCoverageReport --info
+        env:
+          JAVA_TOOL_OPTIONS: '-Dapi.version=1.44'
 
 
   publish:
