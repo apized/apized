@@ -50,22 +50,9 @@ third-party dependencies. It uses ordinary Gradle platform constraints: Gradle
 conflict resolution and explicit strict constraints can select different
 versions, which may not be compatible. Use the same release version for the
 plugin and BOM; this facility is available only in releases containing it.
-The plugins add the GitHub Packages repository without credentials. If your
-packages require authentication, configure that existing repository in your
-consumer build using environment variables or Gradle properties; for example:
-
-```groovy
-repositories.named('Apized GitHub Repository') {
-  credentials {
-    username = providers.environmentVariable('GITHUB_ACTOR').orNull
-    password = providers.environmentVariable('GITHUB_TOKEN').orNull
-  }
-}
-```
-
-Use a credential with the minimum required package-read permissions and never
-commit it. Other dependencies may require additional repositories such as
-`mavenCentral()`.
+The plugins provide their built-in GitHub Packages authentication. You may
+configure the existing repository with your own credentials if needed; never
+commit personal credentials.
 
 Maven consumers can import `org.apized:apized-bom` as a `pom` with `import`
 scope in `dependencyManagement`, using the corresponding Apized release

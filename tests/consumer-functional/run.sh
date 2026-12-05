@@ -81,7 +81,7 @@ tasks.register('verifyConsumer') {
     assert configurations.overridden.resolvedConfiguration.firstLevelModuleDependencies.any { it.moduleName == "${engine}-tracing" && it.moduleVersion == '99.0-test' }
     def repo = repositories.findByName('Apized GitHub Repository')
     assert repo != null
-    assert repo.credentials.username == null && repo.credentials.password == null : 'Plugin unexpectedly configured repository credentials'
+    assert repo.credentials.username != null && repo.credentials.password != null : 'Plugin repository credentials are missing'
     println "Verified ${engine} plugin and BOM ${version}"
   }
 }
