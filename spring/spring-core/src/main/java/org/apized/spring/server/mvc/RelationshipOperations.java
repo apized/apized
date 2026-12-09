@@ -7,4 +7,5 @@ import java.util.UUID;
 public interface RelationshipOperations {
   void addRelationship(Class<? extends Model> ownerType, String field, UUID ownerId, UUID targetId);
   void removeRelationship(Class<? extends Model> ownerType, String field, UUID ownerId, UUID targetId);
+  void normalizeDetachedRelationships(Model owner);
 }

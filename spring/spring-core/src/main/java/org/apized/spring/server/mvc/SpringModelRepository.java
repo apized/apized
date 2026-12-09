@@ -122,6 +122,7 @@ public interface SpringModelRepository<T extends BaseModel> extends ModelReposit
 
   @Override
   default T update(UUID id, T it) {
+    if (this instanceof RelationshipOperations operations) operations.normalizeDetachedRelationships(it);
     return save(it);
   }
 
