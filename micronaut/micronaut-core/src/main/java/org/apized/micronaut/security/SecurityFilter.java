@@ -56,9 +56,9 @@ public class SecurityFilter extends ApizedServerFilter {
       } else {
         token = request.getCookies().findCookie(config.getCookie()).orElse(new SimpleCookie(config.getCookie(), null)).getValue();
       }
-      ApizedContext.getSecurity().setToken(token);
+      ApizedContext.getSecurity().setAuthenticated(null, null);
       long start = System.currentTimeMillis();
-      ApizedContext.getSecurity().setUser(resolver.getUser(token));
+      ApizedContext.getSecurity().setAuthenticated(resolver.getUser(token), token);
       log.info("User {} resolved in {} ms for {}", ApizedContext.getSecurity().getUser() != null ? ApizedContext.getSecurity().getUser().getUsername() : null, System.currentTimeMillis() - start, request.getPath());
     } catch (Exception ignored) {
       log.error(ignored.getMessage(), ignored);

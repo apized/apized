@@ -4,6 +4,7 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.serde.ObjectMapper;
 import org.apized.core.ApizedConfig;
 import org.apized.core.FederationConfig;
+import org.apized.core.context.ApizedContext;
 import org.apized.core.error.exception.NotFoundException;
 import org.apized.core.federation.ModelClient;
 import org.apized.core.model.Model;
@@ -32,14 +33,13 @@ public class MicronautModelClient<T extends Model> implements ModelClient<T> {
   private final String baseUrl;
   private final Class<T> type;
   private final ObjectMapper mapper;
-  private final ApizedConfig config;
   private final FederationConfig federation;
 
   public MicronautModelClient(String modelBaseUrl, Class<T> type, ObjectMapper mapper, ApizedConfig config, String alias) {
     this.baseUrl = Objects.requireNonNull(modelBaseUrl, "modelBaseUrl");
     this.type = Objects.requireNonNull(type, "type");
     this.mapper = Objects.requireNonNull(mapper, "mapper");
-    this.config = Objects.requireNonNull(config, "config");
+    Objects.requireNonNull(config, "config");
     this.federation = alias == null || alias.isEmpty() ? null : config.getFederation().get(alias);
     if (alias != null && !alias.isEmpty() && federation == null) {
       throw new IllegalArgumentException("Unknown federation alias: " + alias);
@@ -131,10 +131,14 @@ public class MicronautModelClient<T extends Model> implements ModelClient<T> {
     if (!allQuery.isEmpty()) url += "?" + String.join("&", allQuery);
     HttpRequest.Builder request = HttpRequest.newBuilder(new URI(url)).timeout(Duration.ofSeconds(30));
     Map<String, String> headers = federation == null || federation.getHeaders() == null ? Map.of() : federation.getHeaders();
-    headers.forEach(request::header);
-    if (headers.keySet().stream().noneMatch(it -> it.equalsIgnoreCase("Authorization")) && config.getToken() != null && !config.getToken().isBlank()) {
-      request.header("Authorization", "Bearer " + config.getToken());
+    String token = ApizedContext.provider == null ? null : ApizedContext.getSecurity().getDelegatedToken();
+    if (token == null || token.isBlank() || token.chars().anyMatch(Character::isWhitespace)) {
+      throw new IllegalStateException("A caller bearer token is required for federation");
     }
+    headers.forEach((key, value) -> {
+      if (!key.equalsIgnoreCase("Authorization")) request.header(key, value);
+    });
+    request.header("Authorization", "Bearer " + token);
     if (body != null) {
       if (headers.keySet().stream().noneMatch(it -> it.equalsIgnoreCase("Content-Type"))) request.header("Content-Type", "application/json");
       request.method(method, HttpRequest.BodyPublishers.ofString(body));

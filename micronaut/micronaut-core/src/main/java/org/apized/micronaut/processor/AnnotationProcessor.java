@@ -536,12 +536,61 @@ public class AnnotationProcessor extends AbstractProcessor {
         return;
       }
 
+      Federated annotation = it.getAnnotation(Federated.class);
+      String alias = annotation.value();
+      String uri = annotation.uri();
+      boolean bare = alias.isEmpty() && uri.isEmpty() && annotation.type().isEmpty();
+      if (!bare && (alias.isBlank() || uri.isBlank())) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated requires both value and uri", it);
+        return;
+      }
+      if (!bare && !isSafeFederatedPath(uri)) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated uri must be a safe absolute model collection path without placeholders", it);
+        return;
+      }
+
       Map<String, Object> bindings = getDefaultBindings();
       bindings.put("module", ((PackageElement) it.getEnclosingElement()).getQualifiedName().toString());
       bindings.put("type", it.getSimpleName().toString());
 
       generateClassFor(bindings.get("module") + "." + bindings.get("type") + "Deserializer", "Deserializer", bindings);
+      if (!bare) {
+        bindings.put("federationAlias", escapeJavaString(alias));
+        bindings.put("federationUri", escapeJavaString(uri));
+        generateClassFor(bindings.get("module") + "." + bindings.get("type") + "Service", "FederatedService", bindings);
+      }
     });
+  }
+
+  private boolean isSafeFederatedPath(String path) {
+    if (!path.matches("/(?!/)[A-Za-z0-9._~/-]*")) {
+      return false;
+    }
+    return Arrays.stream(path.split("/", -1)).noneMatch(segment -> segment.equals(".") || segment.equals(".."));
+  }
+
+  private String escapeJavaString(String value) {
+    StringBuilder escaped = new StringBuilder();
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      switch (c) {
+        case '\\' -> escaped.append("\\\\");
+        case '"' -> escaped.append("\\\"");
+        case '\n' -> escaped.append("\\n");
+        case '\r' -> escaped.append("\\r");
+        case '\t' -> escaped.append("\\t");
+        case '\b' -> escaped.append("\\b");
+        case '\f' -> escaped.append("\\f");
+        default -> {
+          if (c < 32 || c == 127) {
+            escaped.append(String.format("\\%03o", (int) c));
+          } else {
+            escaped.append(c);
+          }
+        }
+      }
+    }
+    return escaped.toString();
   }
 
   private List<String> getPaths(String path, List<? extends TypeMirror> scopeTypes) {

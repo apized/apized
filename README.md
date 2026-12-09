@@ -85,17 +85,32 @@ Removing these cascades also changes direct repository cascading for updated mod
 
 ## Typed remote model services (experimental, Micronaut)
 
-In addition to existing field-level nested-read federation, applications can explicitly
-implement a `MicronautFederatedModelService<T>` for remote CRUD. Its protected constructor
-accepts the full remote collection URL, model class, injected Micronaut `ObjectMapper`,
-`ApizedConfig`, and federation alias (or an empty alias for the global token). The alias
-selects configured headers and query parameters; the URL is supplied explicitly. Implement
-`getType()` and register the concrete service as a bean. `@Federated` metadata does not
-currently generate or register services, and Spring has no typed client implementation.
+In addition to existing field-level nested-read federation, annotate a remote model with
+an alias and a collection path to generate an injectable Micronaut service:
 
-Remote calls use service credentials, not the current caller's identity. Restrict those
-credentials, authorize the calling operation locally and remotely, and verify field
-projection against the real upstream service. Remote writes are independent HTTP requests:
+```java
+@Federated(value = "catalog", uri = "/items")
+public class CatalogItem extends BaseModel {
+  // Model properties with getters and setters
+}
+```
+
+Configure `apized.federation.catalog.base-url` to the trusted remote service's base URL.
+The Micronaut processor generates `CatalogItemService`, an injectable
+`ModelService<CatalogItem>`; inject it to perform explicit paginated reads and remote
+mutations. The path is relative to the configured base URL, must start with `/`, and cannot
+contain placeholders. The generated service fails to initialize if the alias or base URL
+is missing or invalid. Bare `@Federated` remains supported for nested-read reference models
+and does not generate a service. Spring has no typed client implementation.
+
+Typed remote calls forward the current security-context bearer token and fail when no
+caller token is available; configured federation Authorization headers and the global service
+token are not used by this client. The target must trust the caller token for its audience;
+there is no token exchange. Do not send caller credentials to an untrusted target. Background
+jobs and `runAs` calls that change the effective user fail closed until a matching token is
+explicitly authenticated; the original caller's token is never substituted for another user.
+The existing nested-read resolver retains its separate configured-service-
+credential behavior. Remote writes are independent HTTP requests:
 they do not participate in local execution plans, cascades or transactions. Bulk operations,
 unbounded lists and bypassing automatic filters are not supported; use paginated lists.
 The existing `@Federation` nested-read behavior is unchanged. The typed client remains

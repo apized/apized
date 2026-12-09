@@ -16,13 +16,19 @@ class GeneratedApiClientIntegrationSpec extends Specification {
   def 'client creates and reads a generated organization and rejects unprivileged identities'() {
     given:
     def previousProvider = org.apized.core.context.ApizedContext.provider
-    def server = ApplicationContext.builder().defaultEnvironments('test').run(EmbeddedServer)
+    def server = ApplicationContext.builder().properties(['apized.federation.remote-test.base-url': 'http://localhost:1']).defaultEnvironments('test').run(EmbeddedServer)
     def mapper = server.applicationContext.getBean(ObjectMapper)
     def resolver = server.applicationContext.getBean(AbstractUserResolverMock)
     def admin = new User(id: UUID.randomUUID(), permissions: ['*'])
     def other = new User(id: UUID.randomUUID(), permissions: [])
     resolver.users[admin.id] = admin
     resolver.users[other.id] = other
+    def security = org.apized.core.context.ApizedContext.getSecurity()
+    security.setAuthenticated(admin, admin.id.toString())
+    def config = server.applicationContext.getBean(ApizedConfig)
+    config.federation['remote-test'].setBaseUrl("http://localhost:${server.port}")
+    def generated = server.applicationContext.getBean(RemoteOrganizationService)
+    assert server.applicationContext.getBean(io.micronaut.core.type.Argument.of(org.apized.core.mvc.ModelService, RemoteOrganization)).is(generated)
     def url = "http://localhost:${server.port}/organizations"
     def client = new MicronautModelClient<Organization>(url, Organization, mapper, new ApizedConfig(token: admin.id.toString()), null)
     def denied = new MicronautModelClient<Organization>(url, Organization, mapper, new ApizedConfig(token: other.id.toString()), null)
@@ -37,20 +43,22 @@ class GeneratedApiClientIntegrationSpec extends Specification {
     created.id != null
     fetched.id == created.id
     fetched.name == 'Generated client organization'
+    generated.get(created.id).name == 'Generated client organization'
 
     when:
-    denied.get(created.id, [])
+    security.setAuthenticated(other, other.id.toString())
+    generated.get(created.id)
 
     then:
-    def forbidden = thrown(IOException)
-    forbidden.message.contains('403')
+    def forbidden = thrown(IllegalStateException)
+    forbidden.cause.message.contains('403')
 
     when:
+    security.setAuthenticated(null, null)
     anonymous.get(created.id, [])
 
     then:
-    def missing = thrown(IOException)
-    missing.message.contains('401') || missing.message.contains('403')
+    thrown(IllegalStateException)
 
     cleanup:
     server?.close()

@@ -1,0 +1,20 @@
+package $module;
+
+import io.micronaut.serde.ObjectMapper;
+import jakarta.inject.Singleton;
+import lombok.Generated;
+import org.apized.core.ApizedConfig;
+import org.apized.micronaut.federation.MicronautFederatedModelService;
+
+@Generated
+@Singleton
+public class ${type}Service extends MicronautFederatedModelService<${type}> {
+  public ${type}Service(ObjectMapper mapper, ApizedConfig config) {
+    super(resolveModelUrl(config, "$federationAlias", "$federationUri"), ${type}.class, mapper, config, "$federationAlias");
+  }
+
+  @Override
+  public Class<${type}> getType() {
+    return ${type}.class;
+  }
+}

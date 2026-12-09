@@ -16,6 +16,7 @@ class MicronautModelClientSpec extends Specification {
     given:
     def previousProvider = org.apized.core.context.ApizedContext.provider
     org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    org.apized.core.context.ApizedContext.getSecurity().setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), 'caller-token')
     def context = ApplicationContext.run(['datasources.default.enabled': false, 'flyway.datasources.default.enabled': false])
     def mapper = context.getBean(ObjectMapper)
     def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
@@ -70,6 +71,7 @@ class MicronautModelClientSpec extends Specification {
     given:
     def previousProvider = org.apized.core.context.ApizedContext.provider
     org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    org.apized.core.context.ApizedContext.getSecurity().setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), 'caller-token')
     def context = ApplicationContext.run(['datasources.default.enabled': false, 'flyway.datasources.default.enabled': false])
     def mapper = context.getBean(ObjectMapper)
     def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
@@ -118,6 +120,7 @@ class MicronautModelClientSpec extends Specification {
     given:
     def previousProvider = org.apized.core.context.ApizedContext.provider
     org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    org.apized.core.context.ApizedContext.getSecurity().setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), 'caller-token')
     def context = ApplicationContext.run(['datasources.default.enabled': false, 'flyway.datasources.default.enabled': false])
     def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
     def id = UUID.randomUUID()
@@ -150,6 +153,7 @@ class MicronautModelClientSpec extends Specification {
     given:
     def previousProvider = org.apized.core.context.ApizedContext.provider
     org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    org.apized.core.context.ApizedContext.getSecurity().setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), 'caller-token')
     def context = ApplicationContext.run(['datasources.default.enabled': false, 'flyway.datasources.default.enabled': false])
     def mapper = context.getBean(ObjectMapper)
     def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
@@ -179,8 +183,11 @@ class MicronautModelClientSpec extends Specification {
     org.apized.core.context.ApizedContext.provider = previousProvider
   }
 
-  def "update uses supplied id, configured headers and query parameters"() {
+  def "update uses caller identity over configured credentials and preserves query parameters"() {
     given:
+    def previousProvider = org.apized.core.context.ApizedContext.provider
+    org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    org.apized.core.context.ApizedContext.getSecurity().setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), 'caller-token')
     def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
     def requests = []
     server.createContext('/') { exchange ->
@@ -202,14 +209,19 @@ class MicronautModelClientSpec extends Specification {
     then:
     1 * mapper.writeValueAsString(model) >> '{"name":"updated"}'
     result == null
-    requests == [[method: 'PUT', uri: "/items/${id}?existing=1&fields=name&version=2".toString(), auth: 'Bearer configured', body: '{"name":"updated"}']]
+    requests == [[method: 'PUT', uri: "/items/${id}?existing=1&fields=name&version=2".toString(), auth: 'Bearer caller-token', body: '{"name":"updated"}']]
 
     cleanup:
     server?.stop(0)
+    org.apized.core.context.ApizedContext.destroy()
+    org.apized.core.context.ApizedContext.provider = previousProvider
   }
 
   def "invalid ids and remote not found are handled explicitly"() {
     given:
+    def previousProvider = org.apized.core.context.ApizedContext.provider
+    org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    org.apized.core.context.ApizedContext.getSecurity().setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), 'caller-token')
     def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
     server.createContext('/') { exchange ->
       exchange.sendResponseHeaders(404, -1)
@@ -238,6 +250,71 @@ class MicronautModelClientSpec extends Specification {
 
     cleanup:
     server?.stop(0)
+    org.apized.core.context.ApizedContext.destroy()
+    org.apized.core.context.ApizedContext.provider = previousProvider
+  }
+
+  def "missing or malformed caller token fails before any HTTP request"() {
+    given:
+    def previousProvider = org.apized.core.context.ApizedContext.provider
+    org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    org.apized.core.context.ApizedContext.getSecurity().setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), token)
+    def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
+    def requests = new java.util.concurrent.atomic.AtomicInteger()
+    server.createContext('/') { exchange ->
+      requests.incrementAndGet()
+      exchange.sendResponseHeaders(204, -1)
+      exchange.close()
+    }
+    server.start()
+    def federation = new FederationConfig(headers: [Authorization: 'Bearer configured'])
+    def config = new ApizedConfig(token: 'fallback', federation: [remote: federation])
+    def client = new MicronautModelClient<Employee>("http://127.0.0.1:${server.address.port}/items", Employee, Mock(ObjectMapper), config, 'remote')
+
+    when:
+    client.get(UUID.randomUUID(), [])
+
+    then:
+    thrown(IllegalStateException)
+    requests.get() == 0
+
+    cleanup:
+    server?.stop(0)
+    org.apized.core.context.ApizedContext.destroy()
+    org.apized.core.context.ApizedContext.provider = previousProvider
+
+    where:
+    token << [null, '', '   ', 'caller token', 'caller\ttoken', 'caller\ntoken']
+  }
+
+  def "changed effective user cannot forward another user's token"() {
+    given:
+    def previousProvider = org.apized.core.context.ApizedContext.provider
+    org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    def security = org.apized.core.context.ApizedContext.getSecurity()
+    security.setAuthenticated(new org.apized.core.security.model.User(id: UUID.randomUUID()), 'caller-token')
+    security.setUser(new org.apized.core.security.model.User(id: UUID.randomUUID()))
+    def server = HttpServer.create(new InetSocketAddress('127.0.0.1', 0), 0)
+    def requests = new java.util.concurrent.atomic.AtomicInteger()
+    server.createContext('/') { exchange ->
+      requests.incrementAndGet()
+      exchange.sendResponseHeaders(204, -1)
+      exchange.close()
+    }
+    server.start()
+    def client = new MicronautModelClient<Employee>("http://127.0.0.1:${server.address.port}/items", Employee, Mock(ObjectMapper), new ApizedConfig(token: 'fallback'), null)
+
+    when:
+    client.get(UUID.randomUUID(), [])
+
+    then:
+    thrown(IllegalStateException)
+    requests.get() == 0
+
+    cleanup:
+    server?.stop(0)
+    org.apized.core.context.ApizedContext.destroy()
+    org.apized.core.context.ApizedContext.provider = previousProvider
   }
 
   def "rejects ambiguous search before HTTP request"() {
