@@ -129,6 +129,14 @@ class CommonSteps extends AbstractSteps {
   def update(String type, String id, String alias, DataTable table) {
     testRunner.put(context, type, id, generatePayload(table.asMap(String, Object)), alias)
   }
+
+  // Reads raw JSON from /payloads so that values a DataTable cannot express, such as an
+  // explicit null, reach the API unchanged. String values may reference the context.
+  @Given('^I update an? ([^\\s]+) with id ([^\\s]+) from (.+)$')
+  def updateFromPayload(String type, String id, String filename) {
+    Map input = new JsonSlurper().parse(getClass().getResourceAsStream("/payloads/$filename")) as Map
+    testRunner.put(context, type, id, generatePayload(input), null)
+  }
   // </editor-fold>
 
   // <editor-fold desc="Delete">
