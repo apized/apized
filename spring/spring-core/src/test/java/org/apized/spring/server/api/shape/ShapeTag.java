@@ -1,0 +1,23 @@
+package org.apized.spring.server.api.shape;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.ManyToMany;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+import lombok.Setter;
+import org.apized.core.model.Apized;
+import org.apized.core.model.BaseModel;
+
+import java.util.List;
+
+@Getter
+@Setter
+@Entity
+@Apized
+public class ShapeTag extends BaseModel {
+  @NotBlank
+  private String name;
+
+  @ManyToMany(mappedBy = "tags")
+  private List<ShapeArticle> articles;
+}
