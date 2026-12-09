@@ -30,6 +30,7 @@ import org.apized.core.federation.Federated;
 import org.apized.core.model.Apized;
 import org.apized.core.model.BaseModel;
 import org.apized.core.model.Layer;
+import org.apized.core.model.Model;
 import org.apized.core.security.enricher.annotation.PermissionEnricher;
 
 import javax.annotation.processing.AbstractProcessor;
@@ -292,6 +293,10 @@ public class AnnotationProcessor extends AbstractProcessor {
 
   private List<? extends Element> processApis(RoundEnvironment roundEnv) {
     List<? extends Element> generated = roundEnv.getElementsAnnotatedWith(Apized.class).stream().filter(it -> {
+      // Federation reports this conflict before either generator writes the same deserializer.
+      if (it.getAnnotation(Federated.class) != null) {
+        return false;
+      }
       if (it.getKind() != ElementKind.CLASS) {
         processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "Not a class", it);
         return false;
@@ -532,11 +537,24 @@ public class AnnotationProcessor extends AbstractProcessor {
   private void processFederations(RoundEnvironment roundEnv) {
     roundEnv.getElementsAnnotatedWith(Federated.class).forEach(it -> {
       if (it.getKind() != ElementKind.CLASS) {
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "Not a class", it);
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated requires a class", it);
+        return;
+      }
+      if (!(it.getEnclosingElement() instanceof PackageElement)) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated requires a top-level class", it);
+        return;
+      }
+      Federated annotation = it.getAnnotation(Federated.class);
+      if (it.getAnnotation(Apized.class) != null) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated cannot be combined with @Apized", it);
+        return;
+      }
+      TypeElement model = processingEnv.getElementUtils().getTypeElement(Model.class.getName());
+      if (model == null || !processingEnv.getTypeUtils().isAssignable(it.asType(), model.asType())) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated class must implement Model", it);
         return;
       }
 
-      Federated annotation = it.getAnnotation(Federated.class);
       String alias = annotation.value();
       String uri = annotation.uri();
       boolean bare = alias.isEmpty() && uri.isEmpty() && annotation.type().isEmpty();
@@ -546,6 +564,11 @@ public class AnnotationProcessor extends AbstractProcessor {
       }
       if (!bare && !isSafeFederatedPath(uri)) {
         processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated uri must be a safe absolute model collection path without placeholders", it);
+        return;
+      }
+      String serviceName = ((PackageElement) it.getEnclosingElement()).getQualifiedName() + "." + it.getSimpleName() + "Service";
+      if (!bare && processingEnv.getElementUtils().getTypeElement(serviceName) != null) {
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "@Federated generated service conflicts with existing " + serviceName, it);
         return;
       }
 

@@ -42,6 +42,39 @@ dependencies {
   testImplementation project(":spring:spring-test")
 }
 
+tasks.register('federationProtocolTest', Test) {
+  description = 'Runs local HTTP protocol tests for the federated client.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter {
+    includeTestsMatching 'org.apized.spring.SpringModelClientSpec'
+    includeTestsMatching 'org.apized.spring.RemoteMutationSerializationSpec'
+  }
+}
+
+tasks.register('federationTest', Test) {
+  description = 'Runs focused federation HTTP client tests.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter { includeTestsMatching 'org.apized.spring.SpringModelClientSpec' }
+}
+
+tasks.register('federationIntegrationTest', Test) {
+  description = 'Runs federated-client integration against the generated API and PostgreSQL.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter { includeTestsMatching 'org.apized.spring.GeneratedApiClientIntegrationSpec' }
+  if (project.hasProperty('dockerApiVersion')) {
+    systemProperty 'api.version', project.property('dockerApiVersion')
+  }
+}
+
 tasks.withType(Test).configureEach {
   environment 'SPRING_MAIN_CLASS', 'org.apized.spring.server.Application'
 }

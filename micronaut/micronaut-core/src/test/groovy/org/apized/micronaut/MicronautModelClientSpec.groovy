@@ -37,6 +37,7 @@ class MicronautModelClientSpec extends Specification {
     server.start()
     def client = new MicronautModelClient<RoundtripModel>("http://127.0.0.1:${server.address.port}/items", RoundtripModel, mapper, new ApizedConfig(), null)
     def model = new RoundtripModel(id: id, name: 'submitted')
+    model._getModelMetadata().touched.add('name')
 
     when:
     def created = client.create(model, [])
@@ -167,6 +168,7 @@ class MicronautModelClientSpec extends Specification {
     def client = new MicronautModelClient<RoundtripModel>("http://127.0.0.1:${server.address.port}/items", RoundtripModel, mapper, new ApizedConfig(), null)
     def id = UUID.randomUUID()
     def model = new RoundtripModel(id: id, name: 'submitted')
+    model._getModelMetadata().touched.add('name')
     org.apized.core.context.ApizedContext.getRequest().getFields().put('createdAt', [:])
 
     when:
@@ -202,6 +204,7 @@ class MicronautModelClientSpec extends Specification {
     def client = new MicronautModelClient<Employee>("http://127.0.0.1:${server.address.port}/items?existing=1", Employee, mapper, config, 'remote')
     def id = UUID.randomUUID()
     def model = new Employee()
+    model._getModelMetadata().touched.add('name')
 
     when:
     def result = client.update(id, model, ['name'])

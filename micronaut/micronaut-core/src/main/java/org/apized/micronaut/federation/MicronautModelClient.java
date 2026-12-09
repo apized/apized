@@ -82,7 +82,7 @@ public class MicronautModelClient<T extends Model> implements ModelClient<T> {
 
   @Override
   public T create(T value, List<String> fields) throws URISyntaxException, IOException, InterruptedException {
-    return read(send("POST", null, write(value), fields, new ArrayList<>()));
+    return read(send("POST", null, write(value, false), fields, new ArrayList<>()));
   }
 
   @Override
@@ -90,7 +90,7 @@ public class MicronautModelClient<T extends Model> implements ModelClient<T> {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(value, "value");
     if (value.getId() != null && !id.equals(value.getId())) throw new IllegalArgumentException("Model id does not match update id");
-    return read(send("PUT", id, write(value), fields, new ArrayList<>()));
+    return read(send("PUT", id, write(value, true), fields, new ArrayList<>()));
   }
 
   @Override
@@ -98,8 +98,11 @@ public class MicronautModelClient<T extends Model> implements ModelClient<T> {
     return read(send("DELETE", Objects.requireNonNull(id, "id"), null, fields, new ArrayList<>()));
   }
 
-  private String write(T value) throws IOException {
-    try (RemoteRequestContext ignored = RemoteRequestContext.open()) {
+  private String write(T value, boolean update) throws IOException {
+    if (update && value._getModelMetadata().getTouched().isEmpty()) {
+      throw new IllegalArgumentException("Remote update requires explicitly touched fields");
+    }
+    try (RemoteRequestContext ignored = update ? RemoteRequestContext.openUpdate() : RemoteRequestContext.open()) {
       return mapper.writeValueAsString(value);
     }
   }

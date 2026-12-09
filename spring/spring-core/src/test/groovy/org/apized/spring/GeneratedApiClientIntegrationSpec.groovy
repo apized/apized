@@ -1,0 +1,81 @@
+package org.apized.spring
+
+import org.apized.core.ApizedConfig
+import org.apized.core.context.ApizedContext
+import org.apized.core.security.model.User
+import org.apized.spring.server.Application
+import org.apized.spring.server.RemoteOrganization
+import org.apized.spring.server.RemoteOrganizationService
+import org.apized.spring.server.api.address.Address
+import org.apized.spring.server.api.organization.Billing
+import org.apized.test.integration.mocks.AbstractUserResolverMock
+import org.springframework.boot.SpringApplication
+import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext
+import spock.lang.Specification
+
+class GeneratedApiClientIntegrationSpec extends Specification {
+  def 'generated federated bean creates and reads persisted data and respects caller identity'() {
+    given:
+    def previousProvider = ApizedContext.provider
+    def socket = new ServerSocket(0)
+    def port = socket.localPort
+    socket.close()
+    def application = new SpringApplication(Application)
+    application.setAdditionalProfiles('test')
+    def server = (ServletWebServerApplicationContext) application.run("--server.port=${port}", "--apized.federation.remote-test.base-url=http://localhost:${port}")
+    def resolver = server.getBean(AbstractUserResolverMock)
+    def admin = new User(id: UUID.randomUUID(), permissions: ['*'])
+    def other = new User(id: UUID.randomUUID(), permissions: [])
+    resolver.users[admin.id] = admin
+    resolver.users[other.id] = other
+    def security = ApizedContext.getSecurity()
+    security.setAuthenticated(admin, admin.id.toString())
+    def generated = server.getBean(RemoteOrganizationService)
+    def model = new RemoteOrganization(name: 'Generated client organization', billing: new Billing(companyName: 'Example Ltd', vatNumber: 'PT123456789', address: new Address(line1: 'Street', city: 'City', postalCode: '3000', country: 'PT')))
+
+    when:
+    def created = generated.create(model)
+    def fetched = generated.get(created.id)
+
+    then:
+    created.id != null
+    fetched.id == created.id
+    fetched.name == 'Generated client organization'
+
+    when:
+    security.setAuthenticated(other, other.id.toString())
+    def forbiddenModel = new RemoteOrganization(name: 'Forbidden change', billing: model.billing)
+    forbiddenModel._getModelMetadata().touched.add('name')
+    generated.update(created.id, forbiddenModel)
+
+    then:
+    def forbidden = thrown(IllegalStateException)
+    forbidden.cause.message.contains('403')
+
+    when:
+    security.setAuthenticated(admin, admin.id.toString())
+
+    then:
+    generated.get(created.id).name == 'Generated client organization'
+
+    when:
+    security.setAuthenticated(other, other.id.toString())
+    generated.get(created.id)
+
+    then:
+    def denied = thrown(IllegalStateException)
+    denied.cause.message.contains('403')
+
+    when:
+    security.setAuthenticated(null, null)
+    generated.get(created.id)
+
+    then:
+    thrown(IllegalStateException)
+
+    cleanup:
+    server?.close()
+    ApizedContext.destroy()
+    ApizedContext.provider = previousProvider
+  }
+}

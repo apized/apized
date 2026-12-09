@@ -33,17 +33,35 @@ class GeneratedApiClientIntegrationSpec extends Specification {
     def client = new MicronautModelClient<Organization>(url, Organization, mapper, new ApizedConfig(token: admin.id.toString()), null)
     def denied = new MicronautModelClient<Organization>(url, Organization, mapper, new ApizedConfig(token: other.id.toString()), null)
     def anonymous = new MicronautModelClient<Organization>(url, Organization, mapper, new ApizedConfig(token: ''), null)
-    def model = new Organization(name: 'Generated client organization', billing: new Billing(companyName: 'Example Ltd', vatNumber: 'PT123456789', address: new Address(line1: 'Street', city: 'City', postalCode: '3000', country: 'PT')))
+    def model = new RemoteOrganization(name: 'Generated client organization', billing: new Billing(companyName: 'Example Ltd', vatNumber: 'PT123456789', address: new Address(line1: 'Street', city: 'City', postalCode: '3000', country: 'PT')))
 
     when:
-    def created = client.create(model, [])
-    def fetched = client.get(created.id, [])
+    def created = generated.create(model)
+    def fetched = generated.get(created.id)
 
     then:
     created.id != null
     fetched.id == created.id
     fetched.name == 'Generated client organization'
     generated.get(created.id).name == 'Generated client organization'
+    client.get(created.id, []).name == 'Generated client organization'
+
+    when:
+    security.setAuthenticated(other, other.id.toString())
+    def forbiddenModel = new RemoteOrganization(name: 'Forbidden change', billing: model.billing)
+    forbiddenModel._getModelMetadata().touched.add('name')
+    generated.update(created.id, forbiddenModel)
+
+    then:
+    def forbiddenMutation = thrown(IllegalStateException)
+    forbiddenMutation.cause.message.contains('403')
+
+    when:
+    security.setAuthenticated(admin, admin.id.toString())
+    def unchanged = generated.get(created.id)
+
+    then:
+    unchanged.name == 'Generated client organization'
 
     when:
     security.setAuthenticated(other, other.id.toString())

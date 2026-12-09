@@ -34,6 +34,7 @@ import org.apized.core.model.Model;
 import org.apized.core.model.Page;
 import org.apized.core.tracing.Traced;
 import org.apized.spring.federation.FederationResolver;
+import org.apized.spring.federation.RemoteRequestContext;
 import org.apized.spring.server.ModelResolver;
 
 import java.util.*;
@@ -55,6 +56,13 @@ public class ModelSerializer extends StdSerializer<Model> {
     @Traced.Attribute(key = "serde.entity", arg = "type")
   })
   public void serialize(Model value, JsonGenerator gen, SerializationContext serializerProvider) {
+    boolean remote = RemoteRequestContext.isActive();
+    if (remote && !RemoteRequestContext.enter(value)) {
+      if (value.getId() == null) throw new IllegalStateException("Cannot serialize cyclic remote model without an id");
+      gen.writeString(value.getId().toString());
+      return;
+    }
+    try {
     gen.writeStartObject();
     BeanWrapper<Model> wrapper = BeanWrapper.getWrapper(value);
 
@@ -67,9 +75,9 @@ public class ModelSerializer extends StdSerializer<Model> {
     paths = paths.stream().filter(Objects::nonNull).toList().reversed();
 
 
-    Map<String, Object> fields = ApizedContext.getRequest().getFields();
-    Map<String, Object> search = ApizedContext.getRequest().getSearch();
-    Map<String, Object> sort = ApizedContext.getRequest().getSort();
+    Map<String, Object> fields = RemoteRequestContext.isActive() ? Map.of() : ApizedContext.getRequest().getFields();
+    Map<String, Object> search = RemoteRequestContext.isActive() ? Map.of() : ApizedContext.getRequest().getSearch();
+    Map<String, Object> sort = RemoteRequestContext.isActive() ? Map.of() : ApizedContext.getRequest().getSort();
     if (!paths.isEmpty()) {
       for (String it : paths) {
         fields = (Map<String, Object>) fields.getOrDefault(it, new HashMap<>());
@@ -82,16 +90,21 @@ public class ModelSerializer extends StdSerializer<Model> {
     Collection<BeanProperty<Model, Object>> properties = wrapper.getBeanProperties().stream()
       .filter(p -> !p.getAnnotationMetadata().hasAnnotation(JsonIgnore.class))
       .filter(p ->
-        !p.getAnnotationMetadata().hasAnnotation(JsonProperty.class)
+        (remote && p.getName().equals("id")) || !p.getAnnotationMetadata().hasAnnotation(JsonProperty.class)
           || !p.getAnnotationMetadata().getAnnotation(JsonProperty.class)
           .enumValue("access", JsonProperty.Access.class)
           .get()
-          .equals(JsonProperty.Access.WRITE_ONLY)
+          .equals(RemoteRequestContext.isActive() ? JsonProperty.Access.READ_ONLY : JsonProperty.Access.WRITE_ONLY)
       )
+      .filter(p -> !remote || !RemoteRequestContext.isUpdate() || p.getName().equals("id") || value._getModelMetadata().getTouched().contains(p.getName()))
       .filter(p -> p.getName().equals("id") || finalFields.isEmpty() || finalFields.containsKey("*") || finalFields.containsKey(p.getName()))
       .toList();
 
     for (BeanProperty<? extends Model, Object> property : properties) {
+      if (RemoteRequestContext.isActive() && !RemoteRequestContext.isUpdate() && Collection.class.isAssignableFrom(property.getType())
+        && wrapper.getProperty(property.getName(), Object.class).isEmpty()) {
+        continue;
+      }
       gen.writeName(property.getName());
 
       boolean isCollection = Collection.class.isAssignableFrom(property.getType());
@@ -100,7 +113,7 @@ public class ModelSerializer extends StdSerializer<Model> {
 
       Object val;
       AnnotationValue<Federation> federation = property.getAnnotation(Federation.class);
-      if (federation != null) {
+      if (federation != null && !RemoteRequestContext.isActive()) {
         Map<String, Object> subFields = (Map<String, Object>) Optional.ofNullable(fields.get(property.getName())).orElse(Map.of());
         if (isCollection) {
           val = ((Collection<Model>) wrapper.getProperty(property.getName(), Object.class).orElse(List.of()))
@@ -144,7 +157,7 @@ public class ModelSerializer extends StdSerializer<Model> {
         if (isCollection) {
           gen.writeStartArray();
           for (Object subVal : (Collection<?>) val) {
-            if (isModel && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
+            if (isModel && !RemoteRequestContext.isActive() && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
               gen.writeString(((Model) subVal).getId().toString());
             } else {
               serializerProvider.writeValue(gen, subVal);
@@ -152,7 +165,7 @@ public class ModelSerializer extends StdSerializer<Model> {
           }
           gen.writeEndArray();
         } else {
-          if (isModel && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
+          if (isModel && !RemoteRequestContext.isActive() && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
             gen.writeString(((Model) val).getId().toString());
           } else {
             serializerProvider.writeValue(gen, val);
@@ -164,6 +177,9 @@ public class ModelSerializer extends StdSerializer<Model> {
     }
 
     gen.writeEndObject();
+    } finally {
+      if (remote) RemoteRequestContext.leave(value);
+    }
   }
 
   private Argument<?> getSubType(BeanProperty<? extends Model, Object> beanProperty, boolean isCollection) {

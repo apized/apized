@@ -233,6 +233,13 @@ public class ModelSerde implements Serde<Model> {
     @Traced.Attribute(key = "serde.entity", arg = "type")
   })
   public void serialize(Encoder encoder, @NonNull EncoderContext context, @NonNull Argument<? extends Model> type, @NonNull Model value) throws IOException {
+    boolean remote = RemoteRequestContext.isActive();
+    if (remote && !RemoteRequestContext.enter(value)) {
+      if (value.getId() == null) throw new IOException("Cannot serialize cyclic remote model without an id");
+      encoder.encodeString(value.getId().toString());
+      return;
+    }
+    try {
     encoder.encodeObject(type);
     BeanWrapper<Model> wrapper = BeanWrapper.getWrapper(value);
 
@@ -252,17 +259,18 @@ public class ModelSerde implements Serde<Model> {
     Collection<BeanProperty<Model, Object>> properties = wrapper.getBeanProperties().stream()
       .filter(p -> !p.getAnnotationMetadata().hasAnnotation(JsonIgnore.class))
       .filter(p ->
-        !p.getAnnotationMetadata().hasAnnotation(JsonProperty.class)
+        (remote && p.getName().equals("id")) || !p.getAnnotationMetadata().hasAnnotation(JsonProperty.class)
           || !p.getAnnotationMetadata().getAnnotation(JsonProperty.class)
           .enumValue("access", JsonProperty.Access.class)
           .get()
           .equals(RemoteRequestContext.isActive() ? JsonProperty.Access.READ_ONLY : JsonProperty.Access.WRITE_ONLY)
       )
+      .filter(p -> !remote || !RemoteRequestContext.isUpdate() || p.getName().equals("id") || value._getModelMetadata().getTouched().contains(p.getName()))
       .filter(p -> p.getName().equals("id") || finalFields.isEmpty() || finalFields.containsKey("*") || finalFields.containsKey(p.getName()))
       .toList();
 
     for (BeanProperty<? extends Model, Object> property : properties) {
-      if (RemoteRequestContext.isActive() && Collection.class.isAssignableFrom(property.getType())
+      if (RemoteRequestContext.isActive() && !RemoteRequestContext.isUpdate() && Collection.class.isAssignableFrom(property.getType())
         && wrapper.getProperty(property.getName(), Object.class).isEmpty()) {
         continue;
       }
@@ -339,6 +347,9 @@ public class ModelSerde implements Serde<Model> {
     }
 
     encoder.finishStructure();
+    } finally {
+      if (remote) RemoteRequestContext.leave(value);
+    }
   }
 
   private Argument<?> getSubType(BeanProperty<? extends Model, Object> beanProperty, boolean isCollection) {

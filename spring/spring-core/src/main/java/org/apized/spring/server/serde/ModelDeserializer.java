@@ -41,6 +41,7 @@ import org.apized.core.model.Model;
 import org.apized.core.mvc.ModelService;
 import org.apized.core.security.annotation.Owner;
 import org.apized.core.tracing.Traced;
+import org.apized.spring.federation.RemoteResponseContext;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
@@ -66,6 +67,9 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
   })
   public T deserialize(JsonParser parser, DeserializationContext deserializationContext) throws JacksonException {
     var introspection = BeanIntrospection.getIntrospection(type);
+    if (RemoteResponseContext.isActive()) {
+      return deserializeRemote(parser, introspection);
+    }
     boolean isId = parser.currentToken().equals(JsonToken.VALUE_STRING);
     // Capture the addressed record before parsing: nested members of the same type
     // clear their scope from the request while they are read.
@@ -245,6 +249,42 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
       return list.stream().map(this::snapshotValue).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
     return value;
+  }
+
+  private T deserializeRemote(JsonParser parser, BeanIntrospection<T> introspection) throws IOException {
+    T model = introspection.getConstructor().instantiate();
+    BeanWrapper<T> wrapper = BeanWrapper.getWrapper(model);
+    if (parser.currentToken() == JsonToken.VALUE_STRING) {
+      model.setId(UUID.fromString(parser.getText()));
+      return model;
+    }
+    if (parser.currentToken() != JsonToken.START_OBJECT) {
+      throw new IOException("Invalid federated model response");
+    }
+    while (parser.nextToken() != JsonToken.END_OBJECT) {
+      String key = parser.currentName();
+      parser.nextToken();
+      var property = introspection.getProperty(key);
+      if (property.isEmpty() || property.get().isReadOnly() || property.get().hasAnnotation(JsonIgnore.class)) {
+        parser.skipChildren();
+        continue;
+      }
+      var prop = property.get();
+      Object value;
+      if (parser.currentToken() == JsonToken.VALUE_NULL) {
+        value = null;
+      } else if (Collection.class.isAssignableFrom(prop.getType())) {
+        Class<?> elementType = prop.asArgument().getTypeParameters()[0].getType();
+        if (parser.currentToken() != JsonToken.START_ARRAY) throw new IOException("Invalid federated collection");
+        var collectionType = ((com.fasterxml.jackson.databind.ObjectMapper) parser.getCodec()).getTypeFactory().constructCollectionType(
+          (Class<? extends Collection>) (Class<?>) prop.getType(), elementType);
+        value = parser.getCodec().readValue(parser, collectionType);
+      } else {
+        value = parser.readValueAs(prop.getType());
+      }
+      wrapper.setProperty(key, value);
+    }
+    return model;
   }
 
   private Optional<ModelService<? extends Model>> getModelServiceFor(Class<? extends Model> type) {
