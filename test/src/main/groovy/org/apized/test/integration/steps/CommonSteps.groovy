@@ -25,6 +25,7 @@ import io.cucumber.java.Scenario
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
+import io.restassured.response.Response
 import org.apized.test.integration.core.IntegrationConfig
 import org.junit.Assume
 
@@ -77,6 +78,16 @@ class CommonSteps extends AbstractSteps {
   @Given('^I list the ([^\\s]+) as ([^\\s]+)$')
   def list(String type, String alias) {
     testRunner.get(context, type, null, alias)
+  }
+  @When('^I request the list at "([^"]+)" with query parameters$')
+  void listWithQuery(String path, DataTable table) {
+    def client = testRunner.getClient(context)
+    table.asMap(String, String).each { key, value ->
+      client.queryParam(key, value.contains('${') ? context.eval(value) : value)
+    }
+    Response response = client.get(context.eval(path) as String)
+    context.addResponse('query', response.statusCode().intdiv(100) == 2,
+      response.asString(), null, response.statusCode())
   }
   // </editor-fold>
 
