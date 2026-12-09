@@ -16,17 +16,17 @@
 
 package org.apized.micronaut.federation;
 
-import jakarta.inject.Inject;
+import io.micronaut.serde.ObjectMapper;
+import org.apized.core.ApizedConfig;
 import org.apized.core.federation.AbstractFederatedModelService;
 import org.apized.core.federation.ModelClient;
 import org.apized.core.model.Model;
 
 public abstract class MicronautFederatedModelService<T extends Model> extends AbstractFederatedModelService<T> {
-  @Inject
-  ModelClient<T> client;
+  private final ModelClient<T> client;
 
-  public MicronautFederatedModelService(String modelBaseUrl) {
-    client = new MicronautModelClient<>(modelBaseUrl, getType());
+  protected MicronautFederatedModelService(String modelBaseUrl, Class<T> type, ObjectMapper mapper, ApizedConfig config, String alias) {
+    client = new MicronautModelClient<>(modelBaseUrl, type, mapper, config, alias);
   }
 
   @Override

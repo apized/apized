@@ -29,11 +29,11 @@ public interface ModelClient<T extends Model> {
 
   T create(T t, List<String> fields) throws URISyntaxException, IOException, InterruptedException;
 
-  default T update(T t) throws URISyntaxException, IOException, InterruptedException {
-    return update(t, List.of());
+  default T update(UUID id, T t) throws URISyntaxException, IOException, InterruptedException {
+    return update(id, t, List.of());
   }
 
-  T update(T t, List<String> fields) throws URISyntaxException, IOException, InterruptedException;
+  T update(UUID id, T t, List<String> fields) throws URISyntaxException, IOException, InterruptedException;
 
   default T delete(UUID id) throws URISyntaxException, IOException, InterruptedException {
     return delete(id, List.of());

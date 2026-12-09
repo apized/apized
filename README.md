@@ -83,6 +83,32 @@ yet supported for `@Apized` associations.
 
 Removing these cascades also changes direct repository cascading for updated models; verify the behavior of `REMOVE` and `orphanRemoval` for your relationships.
 
+## Typed remote model services (experimental, Micronaut)
+
+In addition to existing field-level nested-read federation, applications can explicitly
+implement a `MicronautFederatedModelService<T>` for remote CRUD. Its protected constructor
+accepts the full remote collection URL, model class, injected Micronaut `ObjectMapper`,
+`ApizedConfig`, and federation alias (or an empty alias for the global token). The alias
+selects configured headers and query parameters; the URL is supplied explicitly. Implement
+`getType()` and register the concrete service as a bean. `@Federated` metadata does not
+currently generate or register services, and Spring has no typed client implementation.
+
+Remote calls use service credentials, not the current caller's identity. Restrict those
+credentials, authorize the calling operation locally and remotely, and verify field
+projection against the real upstream service. Remote writes are independent HTTP requests:
+they do not participate in local execution plans, cascades or transactions. Bulk operations,
+unbounded lists and bypassing automatic filters are not supported; use paginated lists.
+The existing `@Federation` nested-read behavior is unchanged. The typed client remains
+experimental: test it with the target model and server, particularly expanded relationships,
+search/sort binding, caller authorization and upstream failures. Some search values (including
+commas and operator characters) cannot be represented safely and are rejected.
+
+Run the focused checks with `./gradlew :micronaut:micronaut-core:federationTest`.
+The real generated-API/PostgreSQL test is `./gradlew
+:micronaut:micronaut-core:federationIntegrationTest`; it requires Docker and Java 21.
+For Docker daemons rejecting the Testcontainers client's older API, pass
+`-PdockerApiVersion=1.40` and configure `DOCKER_HOST` if needed.
+
 ## Developing and releasing
 
 Use Java 25 and the checked-in Gradle 9.9.3 wrapper. `./gradlew publishToMavenLocal`

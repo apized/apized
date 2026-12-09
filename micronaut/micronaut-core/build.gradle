@@ -6,6 +6,30 @@ tasks.named('test') {
   useJUnitPlatform()
 }
 
+tasks.register('federationTest', Test) {
+  description = 'Runs the focused federation service and HTTP client tests.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter {
+    includeTestsMatching 'org.apized.micronaut.FederatedModelServiceSpec'
+    includeTestsMatching 'org.apized.micronaut.MicronautModelClientSpec'
+  }
+}
+
+tasks.register('federationIntegrationTest', Test) {
+  description = 'Runs federated-client integration against the generated API and PostgreSQL.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter { includeTestsMatching 'org.apized.micronaut.GeneratedApiClientIntegrationSpec' }
+  if (project.hasProperty('dockerApiVersion')) {
+    systemProperty 'api.version', project.property('dockerApiVersion')
+  }
+}
+
 dependencies {
   annotationProcessor("org.projectlombok:lombok:1.18.48")
   annotationProcessor("io.micronaut:micronaut-inject-java")
