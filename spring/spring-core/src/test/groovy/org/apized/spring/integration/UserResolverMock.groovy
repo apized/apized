@@ -28,6 +28,7 @@ class UserResolverMock extends AbstractSpringUserResolverMock {
   Map<String, User> getKnownUsers() {
     [ admin: new User(username: "admin@apized.com", name: "Apized Admin", permissions: [ '*' ]),
       reader: new User(username: "reader@apized.com", name: "Reader", permissions: [ 'server.organization.get', 'server.organization.list' ]),
-      author: new User(username: "author@apized.com", name: "Author", permissions: [ 'server.shapeArticle.*' ]) ]
+      author: new User(username: "author@apized.com", name: "Author", permissions: [ 'server.shapeArticle.*' ]),
+      metadataEditor: new User(username: "editor@apized.com", name: "Metadata Editor", permissions: [ 'server.organization.get', 'server.organization.update.*.metadata.allowed' ]) ]
   }
 }

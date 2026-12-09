@@ -16,7 +16,7 @@
 
 package org.apized.spring.event;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.apized.core.context.ApizedContext;
@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import java.io.IOException;
+import tools.jackson.core.JacksonException;
 
 @Slf4j
 @Component
@@ -45,7 +45,7 @@ class SendEventsOnCommit {
     ApizedContext.getEvent().getEvents().values().forEach(it -> {
       try {
         log.debug("{}: {}", it.getTopic(), mapper.writeValueAsString(it.getPayload()));
-      } catch (IOException e) {
+      } catch (JacksonException e) {
         //Do nothing
       }
     });

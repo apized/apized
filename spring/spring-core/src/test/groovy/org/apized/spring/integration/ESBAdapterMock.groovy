@@ -1,6 +1,6 @@
 package org.apized.spring.integration
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.apized.core.event.ESBAdapter
 import org.apized.spring.test.integration.mocks.AbstractServiceIntegrationMock
 import org.springframework.stereotype.Component

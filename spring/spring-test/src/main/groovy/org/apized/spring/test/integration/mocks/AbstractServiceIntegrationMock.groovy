@@ -16,7 +16,7 @@
 
 package org.apized.spring.test.integration.mocks
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import groovy.text.GStringTemplateEngine
 import io.micronaut.core.type.Argument
 import org.apized.core.context.ApizedContext

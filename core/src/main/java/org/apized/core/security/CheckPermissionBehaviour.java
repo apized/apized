@@ -16,7 +16,6 @@
 
 package org.apized.core.security;
 
-import io.hypersistence.utils.hibernate.type.json.JsonType;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.annotation.AnnotationValue;
@@ -37,7 +36,8 @@ import org.apized.core.model.Layer;
 import org.apized.core.model.Model;
 import org.apized.core.model.When;
 import org.apized.core.security.enricher.PermissionEnricherManager;
-import org.hibernate.annotations.Type;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -91,10 +91,12 @@ public class CheckPermissionBehaviour implements BehaviourHandler<Model> {
 
         if (ApizedConfig.getEngine().equals("micronaut")) {
           Optional<AnnotationValue<TypeDef>> dataType = Optional.ofNullable(property.getAnnotation(TypeDef.class));
-          isJsonb = dataType.isPresent() && dataType.get().enumValue("type", DataType.class).equals(DataType.JSON);
+          isJsonb = dataType.flatMap(annotation -> annotation.enumValue("type", DataType.class))
+            .filter(dataTypeValue -> dataTypeValue == DataType.JSON).isPresent();
         } else {
-          Optional<AnnotationValue<Type>> dataType = Optional.ofNullable(property.getAnnotation(Type.class));
-          isJsonb = dataType.isPresent() && dataType.get().classValue("value").equals(JsonType.class);
+          Optional<AnnotationValue<JdbcTypeCode>> dataType = Optional.ofNullable(property.getAnnotation(JdbcTypeCode.class));
+          isJsonb = dataType.flatMap(annotation -> annotation.intValue("value").stream().boxed().findFirst())
+            .filter(value -> value == SqlTypes.JSON).isPresent();
         }
 
         Object value = wrapper.getProperty(field, property.getType()).orElse(null);

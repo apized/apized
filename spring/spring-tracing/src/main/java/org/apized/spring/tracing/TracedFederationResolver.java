@@ -1,6 +1,6 @@
 package org.apized.spring.tracing;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.opentelemetry.api.trace.Tracer;
 import org.apized.core.ApizedConfig;
 import org.apized.core.model.Model;

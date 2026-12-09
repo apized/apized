@@ -16,7 +16,7 @@
 
 package org.apized.spring.federation;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.apized.core.ApizedConfig;
 import org.apized.core.federation.AbstractFederationResolver;
 import org.apized.core.model.Model;

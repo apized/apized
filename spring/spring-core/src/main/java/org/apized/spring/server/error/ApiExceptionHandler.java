@@ -16,9 +16,9 @@
 
 package org.apized.spring.server.error;
 
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
-import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.MismatchedInputException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -47,8 +47,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -110,8 +110,8 @@ public class ApiExceptionHandler {
     );
   }
 
-  @ExceptionHandler(JsonParseException.class)
-  public ResponseEntity<ErrorResponse> handleJsonParseException(JsonParseException exception) {
+  @ExceptionHandler(StreamReadException.class)
+  public ResponseEntity<ErrorResponse> handleStreamReadException(StreamReadException exception) {
     log.info(exception.getMessage());
     return new ResponseEntity<>(
       ErrorResponse.builder().errors(List.of(ErrorEntry.builder().message(exception.getMessage()).build())).build(),
@@ -157,11 +157,12 @@ public class ApiExceptionHandler {
   @SneakyThrows
   @ExceptionHandler({TransactionSystemException.class, HttpMessageNotReadableException.class})
   public ResponseEntity<?> handleTransactionSystemException(NestedRuntimeException exception) {
-    Method candidateHandler = Arrays.stream(this.getClass().getMethods()).filter(method -> method.getParameters().length == 1 && method.getParameters()[0].getType().equals(exception.getRootCause().getClass())).findFirst().orElse(null);
-    if (candidateHandler != null) {
-      return (ResponseEntity<?>) candidateHandler.invoke(this, exception.getRootCause());
+    Throwable cause = exception.getRootCause() != null ? exception.getRootCause() : exception;
+    Method candidateHandler = Arrays.stream(this.getClass().getMethods()).filter(method -> method.getParameters().length == 1 && method.getParameters()[0].getType().equals(cause.getClass())).findFirst().orElse(null);
+    if (candidateHandler != null && cause != exception) {
+      return (ResponseEntity<?>) candidateHandler.invoke(this, cause);
     } else {
-      return handleException(exception.getRootCause());
+      return handleException(cause);
     }
   }
 
@@ -214,8 +215,8 @@ public class ApiExceptionHandler {
     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
       ErrorResponse.builder()
         .errors(List.of(ErrorEntry.builder()
-          .entity(exception.getPath().get(0).getFrom().getClass().getSimpleName())
-          .field(exception.getPath().get(0).getFieldName())
+          .entity(exception.getPath().get(0).from().getClass().getSimpleName())
+          .field(exception.getPath().get(0).getPropertyName())
           .message(exception.getTargetType().isEnum() ? "must be " + Arrays.stream(exception.getTargetType().getEnumConstants()).map(Object::toString).toList() : exception.getOriginalMessage())
           .build()
         ))

@@ -95,13 +95,13 @@ public abstract class RepositoryHelper {
           });
       }
 
-      BeanIntrospection<Object> fieldClassIntrospection = (BeanIntrospection<Object>) introspection;
+      BeanIntrospection<Object> validationIntrospection = (BeanIntrospection<Object>) introspection;
       // A search on a relationship compares the target identifier, so a value that
       // cannot be an identifier is a client error rather than a failed query.
       for (SearchTerm searchTerm : search) {
         if (!(searchTerm.getValue() instanceof String text) || text.isBlank()) continue;
         String association = searchTerm.getField().split("\\.")[0];
-        boolean modelled = fieldClassIntrospection.getProperty(association)
+        boolean modelled = validationIntrospection.getProperty(association)
           .map(property -> Model.class.isAssignableFrom(property.getType()))
           .orElse(false);
         if (!modelled) continue;
@@ -114,6 +114,7 @@ public abstract class RepositoryHelper {
 
       termLoop:
       for (SearchTerm searchTerm : search) {
+        BeanIntrospection<Object> fieldClassIntrospection = (BeanIntrospection<Object>) introspection;
         String field = searchTerm.getField();
         Object value = searchTerm.getValue();
         From from = root;
@@ -155,6 +156,12 @@ public abstract class RepositoryHelper {
           } else if (LocalDateTime.class.isAssignableFrom(fieldClassIntrospection.getProperty(field).get().getType())) {
             value = LocalDateTime.ofEpochSecond(Long.parseLong(value.toString()) / 1000, 0, ZoneOffset.UTC);
           }
+        }
+
+        if (value instanceof UUID && fieldClassIntrospection.getProperty(field)
+          .map(property -> Model.class.isAssignableFrom(property.getType())).orElse(false)) {
+          from = ((PersistentEntityFrom<?, ?>) from).join(field, Join.Type.INNER);
+          field = "id";
         }
 
         switch (searchTerm.getOp()) {

@@ -24,7 +24,7 @@ import org.apized.test.integration.core.RestIntegrationTest
 import org.apized.test.integration.core.ServerConfig
 import org.apized.test.integration.mocks.AbstractUserResolverMock
 import org.springframework.boot.SpringApplication
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext
 
 @SuppressWarnings('unused')
 class SpringBootTestServer {
