@@ -97,7 +97,7 @@ public class ExecutionPlan {
         List.of(model),
         propertyName,
         other,
-        (step) -> step.getModelService().getRepository().add(step.getPropertyName(), step.getModels().getFirst().getId(), step.getOther().getId())
+        (step) -> step.getModelService().getRepository().addPlannedRelationship(step.getPropertyName(), step.getModels().getFirst(), step.getOther())
       )
     );
     return this;
@@ -111,7 +111,7 @@ public class ExecutionPlan {
         List.of(model),
         propertyName,
         other,
-        (step) -> step.getModelService().getRepository().remove(step.getPropertyName(), step.getModels().getFirst().getId(), step.getOther().getId())
+        (step) -> step.getModelService().getRepository().removePlannedRelationship(step.getPropertyName(), step.getModels().getFirst(), step.getOther())
       )
     );
     return this;

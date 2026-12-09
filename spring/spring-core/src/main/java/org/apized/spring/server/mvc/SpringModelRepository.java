@@ -16,7 +16,9 @@
 
 package org.apized.spring.server.mvc;
 
+import io.micronaut.core.beans.BeanWrapper;
 import org.apized.core.model.BaseModel;
+import org.apized.core.model.Model;
 import org.apized.core.model.Page;
 import org.apized.core.mvc.ApizedRepository;
 import org.apized.core.mvc.ManyToManyTuple;
@@ -26,13 +28,31 @@ import org.apized.core.search.SortTerm;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.support.JpaRepositoryImplementation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @ApizedRepository
 public interface SpringModelRepository<T extends BaseModel> extends ModelRepository<T>, JpaRepositoryImplementation<T, UUID> {
+
+  @Override
+  default void addPlannedRelationship(String field, T owner, Model other) {
+    // The owning collection is synchronized by Hibernate.
+  }
+
+  @Override
+  @Transactional
+  @SuppressWarnings("unchecked")
+  default void removePlannedRelationship(String field, T owner, Model other) {
+    T managed = findById(owner.getId()).orElseThrow();
+    Collection<Model> values = (Collection<Model>) BeanWrapper.getWrapper(managed)
+      .getProperty(field, Collection.class).orElseThrow();
+    values.removeIf(value -> other.getId().equals(value.getId()));
+    flush();
+  }
 
   @Override
   default void add(String field, UUID self, UUID other) {

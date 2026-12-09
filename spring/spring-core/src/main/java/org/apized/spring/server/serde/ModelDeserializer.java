@@ -66,13 +66,12 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
   })
   public T deserialize(JsonParser parser, DeserializationContext deserializationContext) throws IOException, JacksonException {
     var introspection = BeanIntrospection.getIntrospection(type);
-    boolean isId = false;
+    boolean isId = parser.currentToken().equals(JsonToken.VALUE_STRING);
     T model = null;
 
     if (parser.currentToken().equals(JsonToken.VALUE_STRING)) {
       String id = parser.getText();
       model = (T) getModelServiceFor(type).get().get(UUID.fromString(id));
-      isId = true;
     } else {
       model = introspection.getConstructor().instantiate();
     }
@@ -91,6 +90,7 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
         .filter(p -> scopes.isEmpty() || !scopes.stream().map(Class::getSimpleName).toList().contains(p.getName()))
         .filter(p -> !p.hasAnnotation(ApiContext.class))
         .filter(p -> p.hasAnnotation(ManyToOne.class))
+        .filter(p -> !isId)
         .filter(p -> peekedValue.getClass().equals(p.getType()))
         .forEach(p -> deserializationWrapper.setProperty(p.getName(), peekedValue));
 

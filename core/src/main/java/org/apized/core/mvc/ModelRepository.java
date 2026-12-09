@@ -34,6 +34,14 @@ public interface ModelRepository<T extends Model> {
 
   void removeMany(String field, List<ManyToManyTuple> removes);
 
+  default void addPlannedRelationship(String field, T owner, Model other) {
+    add(field, owner.getId(), other.getId());
+  }
+
+  default void removePlannedRelationship(String field, T owner, Model other) {
+    remove(field, owner.getId(), other.getId());
+  }
+
   default Page<T> list(int page, int pageSize, List<SearchTerm> search, List<SortTerm> sort) {
     return list(page, pageSize, search, sort, false);
   }

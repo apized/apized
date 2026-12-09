@@ -26,6 +26,7 @@ import org.junit.runner.RunWith
 @CucumberOptions(
   plugin = ["pretty", "html:target/features"],
   features = ["../../test/src/main/resources/features"],
-  glue = ["org.apized"]
+  glue = ["org.apized"],
+  tags = "not @spring-only"
 )
 class IntegrationTests {}

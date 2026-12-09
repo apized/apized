@@ -185,12 +185,46 @@ public class AnnotationProcessor extends AbstractProcessor {
     return result;
   }
 
+  private boolean validateCascades(TypeElement model) {
+    boolean valid = true;
+    TypeElement current = model;
+    while (current != null) {
+      for (Element member : current.getEnclosedElements()) {
+        if (member.getKind() != ElementKind.FIELD && member.getKind() != ElementKind.METHOD) continue;
+        for (AnnotationMirror association : member.getAnnotationMirrors()) {
+          String name = ((TypeElement) association.getAnnotationType().asElement()).getQualifiedName().toString();
+          if (!Set.of("jakarta.persistence.OneToOne", "jakarta.persistence.OneToMany",
+              "jakarta.persistence.ManyToOne", "jakarta.persistence.ManyToMany").contains(name)) continue;
+          for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry : association.getElementValues().entrySet()) {
+            if (!entry.getKey().getSimpleName().contentEquals("cascade")) continue;
+            List<? extends AnnotationValue> cascades = (List<? extends AnnotationValue>) entry.getValue().getValue();
+            for (AnnotationValue cascade : cascades) {
+              String value = ((VariableElement) cascade.getValue()).getSimpleName().toString();
+              if (value.equals("ALL") || value.equals("PERSIST")) {
+                processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,
+                  "Micronaut @Apized model " + model.getQualifiedName() + " association " + member.getSimpleName()
+                    + " cannot use CascadeType." + value + "; remove PERSIST/ALL and persist related models explicitly. "
+                    + "Use CascadeType.REMOVE or orphanRemoval separately if needed.", member, association, cascade);
+                valid = false;
+              }
+            }
+          }
+        }
+      }
+      TypeMirror superclass = current.getSuperclass();
+      Element parent = processingEnv.getTypeUtils().asElement(superclass);
+      current = parent instanceof TypeElement ? (TypeElement) parent : null;
+    }
+    return valid;
+  }
+
   private List<? extends Element> processApis(RoundEnvironment roundEnv) {
     List<? extends Element> generated = roundEnv.getElementsAnnotatedWith(Apized.class).stream().filter(it -> {
       if (it.getKind() != ElementKind.CLASS) {
         processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "Not a class", it);
         return false;
       } else {
+        if (!validateCascades((TypeElement) it)) return false;
         Apized annotation = it.getAnnotation(Apized.class);
         Map<String, Object> bindings = getDefaultBindings();
         bindings.put("module", ((PackageElement) it.getEnclosingElement()).getQualifiedName().toString());

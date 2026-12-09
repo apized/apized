@@ -21,7 +21,7 @@ public class ShapeCascadeAll extends BaseModel {
   @NotBlank
   private String name;
 
-  @ManyToMany(cascade = CascadeType.ALL)
+  @ManyToMany(cascade = CascadeType.REMOVE)
   @JoinTable(name = "shape_cascade_all_targets", joinColumns = @JoinColumn(name = "owner_id"),
     inverseJoinColumns = @JoinColumn(name = "target_id"))
   private List<ShapeCascadeTarget> targets;
