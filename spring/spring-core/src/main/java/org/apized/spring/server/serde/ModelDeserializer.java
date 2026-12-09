@@ -149,7 +149,13 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
           List<Object> subValues = new ArrayList<>();
 
           while (parser.nextToken() != JsonToken.END_ARRAY) {
-            subValues.add(parser.readValueAs(subType));
+            Object subValue = parser.readValueAs(subType);
+            // A repeated reference to the same persisted record describes one link.
+            // New records have no id yet and stay distinct.
+            if (!(subValue instanceof Model subModel) || subModel.getId() == null || subValues.stream()
+              .noneMatch(existing -> existing instanceof Model existingModel && subModel.getId().equals(existingModel.getId()))) {
+              subValues.add(subValue);
+            }
             ApizedContext.getRequest().getPathVariables().remove(StringHelper.uncapitalize(subType.getSimpleName()));
           }
 
