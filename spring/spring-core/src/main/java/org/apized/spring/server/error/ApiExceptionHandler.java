@@ -254,7 +254,7 @@ public class ApiExceptionHandler {
   }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
-  public ResponseEntity<ErrorResponse> handleOptimisticLockingFailureException(DataAccessResourceFailureException exception) {
+  public ResponseEntity<ErrorResponse> handleOptimisticLockingFailureException(OptimisticLockingFailureException exception) {
     log.info(exception.getMessage(), exception);
     return new ResponseEntity<>(
       ErrorResponse.builder().errors(List.of(ErrorEntry.builder().message(exception.getMessage()).build())).build(),

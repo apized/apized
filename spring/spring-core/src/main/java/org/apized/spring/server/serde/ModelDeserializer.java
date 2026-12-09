@@ -44,6 +44,7 @@ import org.apized.core.tracing.Traced;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.io.IOException;
 import java.util.*;
@@ -185,6 +186,7 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
       touched.forEach(p -> originalWrapper.setProperty(p.getName(),
         snapshotValue(wrapper.getProperty(p.getName(), p.getType()).orElse(null))));
       model._getModelMetadata().setOriginal(original);
+      rejectStaleVersion(touched, wrapper, deserializationWrapper);
       touched.forEach(p ->
         wrapper.setProperty(p.getName(), deserializationWrapper.getProperty(p.getName(), p.getType()).orElse(null))
       );
@@ -204,6 +206,23 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
     model._getModelMetadata().getTouched().addAll(touched.stream().map(Named::getName).toList());
 
     return model;
+  }
+
+  /**
+   * A client that sends a version is asking for optimistic concurrency: writing over a
+   * newer stored record must lose the update instead of replacing it. The loaded entity
+   * is managed by Hibernate, so its version cannot be moved backwards for the lock check;
+   * detect the mismatch here and let the usual conflict response handle it.
+   */
+  private void rejectStaleVersion(List<BeanProperty<T, Object>> touched, BeanWrapper<Model> wrapper, BeanWrapper<Model> submitted) {
+    if (touched.stream().noneMatch(property -> property.getName().equals("version"))) return;
+    Long current = (Long) wrapper.getProperty("version", Long.class).orElse(null);
+    Long supplied = (Long) submitted.getProperty("version", Long.class).orElse(null);
+    if (current != null && supplied != null && !current.equals(supplied)) {
+      throw new OptimisticLockingFailureException(
+        String.format("%s %s was modified by another request (submitted version %s, current version %s)", type.getSimpleName(), wrapper.getProperty("id", UUID.class).orElse(null), supplied, current)
+      );
+    }
   }
 
   private Object snapshotValue(Object value) {
