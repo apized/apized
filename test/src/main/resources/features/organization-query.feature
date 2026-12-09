@@ -20,7 +20,7 @@ Feature: Query organization lists
       | name | Beta |
       | billing | [ companyName: 'Beta LTD', vatNumber: 'PT123456789', address: [ line1: 'Street', city: 'City', country: 'PT', postalCode: '3000' ] ] |
     And the request succeeds
-    When I request the list at "/organizations" with query parameters
+    When I list the organizations with query parameters
       | page | 2 |
       | pageSize | 1 |
       | sort | name> |
@@ -43,7 +43,7 @@ Feature: Query organization lists
       | name | Beta |
       | billing | [ companyName: 'Beta LTD', vatNumber: 'PT123456789', address: [ line1: 'Street', city: 'City', country: 'PT', postalCode: '3000' ] ] |
     And the request succeeds
-    When I request the list at "/organizations" with query parameters
+    When I list the organizations with query parameters
       | search | name=Alpha Company |
     Then the response status is 200
     And the response contains
@@ -61,7 +61,7 @@ Feature: Query organization lists
       | name | Beta |
       | billing | [ companyName: 'Beta LTD', vatNumber: 'PT123456789', address: [ line1: 'Street', city: 'City', country: 'PT', postalCode: '3000' ] ] |
     And the request succeeds
-    When I request the list at "/organizations" with query parameters
+    When I list the organizations with query parameters
       | sort | name< |
     Then the response status is 200
     And the response path "content" contains 2 elements

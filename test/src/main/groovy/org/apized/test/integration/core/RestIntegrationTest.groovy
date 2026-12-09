@@ -38,6 +38,16 @@ class RestIntegrationTest extends AbstractIntegrationTest {
   }
 
   @Override
+  void list(IntegrationContext context, String type, Map<String, String> parameters) {
+    def client = getClient(context)
+    parameters.each { key, value ->
+      client.queryParam(key, value.contains('${') ? context.eval(value) : value)
+    }
+    Response response = client.get(context.eval(getPathFor(context, StringHelper.singularize(type))) as String)
+    context.addResponse(type, response.statusCode().intdiv(100) == 2, response.asString(), null, response.statusCode())
+  }
+
+  @Override
   void post(IntegrationContext context, String type, String id, Object payload, String alias) {
     Response response = getClient(context).body(JsonOutput.toJson(payload)).post(context.eval(getPathFor(context, type, id)) as String)
     context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias, response.statusCode())

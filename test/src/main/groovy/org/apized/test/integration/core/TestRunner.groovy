@@ -41,6 +41,8 @@ interface TestRunner {
 
   void get(IntegrationContext context, String type, String id, String alias)
 
+  void list(IntegrationContext context, String type, Map<String, String> parameters)
+
   void post(IntegrationContext context, String type, String id, Object payload, String alias)
 
   void put(IntegrationContext context, String type, String id, Object payload, String alias)
