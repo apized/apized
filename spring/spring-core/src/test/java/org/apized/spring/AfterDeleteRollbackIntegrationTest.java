@@ -8,6 +8,8 @@ import org.apized.spring.server.api.shape.ShapeCascadeRemoveService;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.springframework.aop.framework.Advised;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,6 +34,21 @@ public class AfterDeleteRollbackIntegrationTest {
   @AfterClass
   public static void stop() {
     if (context != null) context.close();
+  }
+
+  @Test
+  public void transactionAdviceWrapsBehaviourAdvice() {
+    var service = (Advised) context.getBean(ShapeCascadeRemoveService.class);
+    var advisors = service.getAdvisors();
+    int transaction = -1;
+    int behaviour = -1;
+    for (int i = 0; i < advisors.length; i++) {
+      if (advisors[i].getAdvice() instanceof TransactionInterceptor) transaction = i;
+      if (advisors[i].toString().contains("BehaviourExecutor")) behaviour = i;
+    }
+    assertTrue("Transaction advice must be present", transaction >= 0);
+    assertTrue("Behaviour advice must be present", behaviour >= 0);
+    assertTrue("Transaction must wrap behaviours", transaction < behaviour);
   }
 
   @Test

@@ -172,7 +172,14 @@ public class AnnotationProcessor extends AbstractProcessor {
     actions.forEach(action -> {
       String description = "";
       try {
-        Path root = Path.of(processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", "a").toUri()).getParent().getParent().getParent().getParent().getParent();
+        Path root = Path.of(processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", "a").toUri());
+        for (int i = 0; i < 5 && root != null; i++) {
+          root = root.getParent();
+        }
+        if (root == null) {
+          result.put(action, description);
+          return;
+        }
         Path source = Path.of(root.toString(), "src", "main", "resources", "docs", it.getSimpleName().toString().toLowerCase(), String.format("%s.md", action.toLowerCase()));
         if (Files.exists(source)) {
           description = Files.readString(source);
