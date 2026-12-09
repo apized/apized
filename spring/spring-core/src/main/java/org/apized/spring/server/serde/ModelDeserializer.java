@@ -189,6 +189,10 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
         snapshotValue(wrapper.getProperty(p.getName(), p.getType()).orElse(null))));
       model._getModelMetadata().setOriginal(original);
       rejectStaleVersion(touched, wrapper, deserializationWrapper);
+      var originalJsonValues = model._getModelMetadata().getOriginalJsonValues();
+      touched.stream()
+        .filter(p -> Map.class.isAssignableFrom(p.getType()))
+        .forEach(p -> originalJsonValues.put(p.getName(), snapshotValue(wrapper.getProperty(p.getName(), p.getType()).orElse(null))));
       touched.forEach(p ->
         wrapper.setProperty(p.getName(), deserializationWrapper.getProperty(p.getName(), p.getType()).orElse(null))
       );

@@ -108,7 +108,15 @@ public class CheckPermissionBehaviour implements BehaviourHandler<Model> {
         } else if (isJsonb) {
           String fieldPerm = slug + "." + entityName + "." + action.getType() + (modelId != null ? "." + modelId : "") + "." + field;
           if (!ApizedContext.getSecurity().getUser().isAllowed(fieldPerm)) {
-            Map<String, Object> originalFlatMap = MapHelper.flatten(BeanWrapper.getWrapper(model._getModelMetadata().getOriginal()).getProperty(field, Map.class).orElse(Map.of()), List.of(field));
+            Model original = model._getModelMetadata().getOriginal();
+            boolean hasSnapshot = model._getModelMetadata().getOriginalJsonValues().containsKey(field);
+            if (action == Action.UPDATE && !hasSnapshot && original == null) {
+              throw new ForbiddenException("Not allowed to " + action.getType() + " " + StringHelper.capitalize(entityName) + (modelId != null ? " with id " + modelId : "") + " without an original value for `" + field + "`", fieldPerm);
+            }
+            Map<String, Object> originalValue = hasSnapshot
+              ? (Map<String, Object>) model._getModelMetadata().getOriginalJsonValues().get(field)
+              : original == null ? null : BeanWrapper.getWrapper(original).getProperty(field, Map.class).orElse(null);
+            Map<String, Object> originalFlatMap = MapHelper.flatten(originalValue == null ? Map.of() : originalValue, List.of(field));
             Map<String, Object> flatMap = MapHelper.flatten((Map<String, Object>) value, List.of(field));
 
             Set<String> keys = new HashSet<>(flatMap.keySet());
