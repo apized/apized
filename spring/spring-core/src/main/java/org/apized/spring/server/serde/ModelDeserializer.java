@@ -173,6 +173,12 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
     if (service.isPresent() && model.getId() != null) {
       model = (T) service.get().get(model.getId());
       BeanWrapper<Model> wrapper = BeanWrapper.getWrapper(model);
+      T original = introspection.getConstructor().instantiate();
+      BeanWrapper<Model> originalWrapper = BeanWrapper.getWrapper(original);
+      original.setId(model.getId());
+      touched.forEach(p -> originalWrapper.setProperty(p.getName(),
+        snapshotValue(wrapper.getProperty(p.getName(), p.getType()).orElse(null))));
+      model._getModelMetadata().setOriginal(original);
       touched.forEach(p ->
         wrapper.setProperty(p.getName(), deserializationWrapper.getProperty(p.getName(), p.getType()).orElse(null))
       );
@@ -192,6 +198,18 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
     model._getModelMetadata().getTouched().addAll(touched.stream().map(Named::getName).toList());
 
     return model;
+  }
+
+  private Object snapshotValue(Object value) {
+    if (value instanceof Map<?, ?> map) {
+      Map<Object, Object> copy = new LinkedHashMap<>();
+      map.forEach((key, entry) -> copy.put(key, snapshotValue(entry)));
+      return copy;
+    }
+    if (value instanceof List<?> list) {
+      return list.stream().map(this::snapshotValue).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
+    return value;
   }
 
   private Optional<ModelService<? extends Model>> getModelServiceFor(Class<? extends Model> type) {

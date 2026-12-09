@@ -34,25 +34,25 @@ class RestIntegrationTest extends AbstractIntegrationTest {
   @Override
   void get(IntegrationContext context, String type, String id, String alias) {
     Response response = getClient(context).get(context.eval(getPathFor(context, id ? type : StringHelper.singularize(type), id)) as String)
-    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias)
+    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias, response.statusCode())
   }
 
   @Override
   void post(IntegrationContext context, String type, String id, Object payload, String alias) {
     Response response = getClient(context).body(JsonOutput.toJson(payload)).post(context.eval(getPathFor(context, type, id)) as String)
-    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias)
+    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias, response.statusCode())
   }
 
   @Override
   void put(IntegrationContext context, String type, String id, Object payload, String alias) {
     def response = getClient(context).body(JsonOutput.toJson(payload)).put(context.eval(getPathFor(context, type, id)) as String)
-    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias)
+    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias, response.statusCode())
   }
 
   @Override
   void delete(IntegrationContext context, String type, String id, String alias) {
     Response response = getClient(context).delete(context.eval(getPathFor(context, type, id)) as String)
-    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias)
+    context.addResponse(type, (response.statusCode() / 100 as int) == 2, response.asString(), alias, response.statusCode())
   }
 
   @SuppressWarnings('GrMethodMayBeStatic')

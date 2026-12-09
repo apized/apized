@@ -48,6 +48,11 @@ class CommonSteps extends AbstractSteps {
     testRunner.setUserAs(user)
   }
 
+  @Given('^I make requests without credentials$')
+  def logout() {
+    testRunner.setToken(null)
+  }
+
   @Given('^the context is$')
   def context(DataTable table) {
     context.ids.putAll(table.asMap(String, String))
@@ -166,6 +171,11 @@ class CommonSteps extends AbstractSteps {
   //</editor-fold>
 
   //<editor-fold desc="Response Code">
+  @Then('^the response status is (\\d+)$')
+  def responseStatusIs(int status) {
+    assert context.latestStatusCode == status
+  }
+
   @Given('^the request succeeds$')
   def success() {
     assert context.latestStatus

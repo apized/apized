@@ -5,6 +5,7 @@ Feature: Create Departments
     And I create an organization with
       | name    | Org 1                                                                                                                                  |
       | billing | [ companyName: 'Org 2 LTD', vatNumber: 'PT123456789', address: [ line1 : 'Street', city: 'City', country: 'PT', postalCode: '3000' ] ] |
+    Then the request succeeds
 
   Scenario: Can create a full structure of departments in one go top-down
     When I create a department as dep with
