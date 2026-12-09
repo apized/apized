@@ -34,6 +34,10 @@ public interface ModelRepository<T extends Model> {
 
   void removeMany(String field, List<ManyToManyTuple> removes);
 
+  default boolean createManyToManyTargetsBeforeUpdate() {
+    return false;
+  }
+
   default void addPlannedRelationship(String field, T owner, Model other) {
     add(field, owner.getId(), other.getId());
   }

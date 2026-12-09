@@ -39,6 +39,11 @@ import java.util.UUID;
 public interface SpringModelRepository<T extends BaseModel> extends ModelRepository<T>, JpaRepositoryImplementation<T, UUID> {
 
   @Override
+  default boolean createManyToManyTargetsBeforeUpdate() {
+    return true;
+  }
+
+  @Override
   default void addPlannedRelationship(String field, T owner, Model other) {
     // The owning collection is synchronized by Hibernate.
   }
