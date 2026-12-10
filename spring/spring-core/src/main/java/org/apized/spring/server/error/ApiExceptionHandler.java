@@ -48,6 +48,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -167,26 +168,19 @@ public class ApiExceptionHandler {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException exception) {
     log.info(exception.getMessage());
-    ErrorResponse responses = new ErrorResponse();
+    List<ErrorEntry> errors = new ArrayList<>();
     for (ObjectError error : exception.getBindingResult().getAllErrors()) {
-      if (error instanceof FieldError) {
-        responses.getErrors().add(
-          ErrorEntry.builder()
-            .entity(error.getObjectName())
-            .field(((FieldError) error).getField())
-            .message(error.getDefaultMessage())
-            .build()
-        );
-      } else {
-        responses.getErrors().add(
-          ErrorEntry.builder()
-            .entity(error.getObjectName())
-            .message(error.getDefaultMessage())
-            .build()
-        );
-      }
+      errors.add(
+        ErrorEntry.builder()
+          .entity(error.getObjectName())
+          .field(error instanceof FieldError fieldError ? fieldError.getField() : null)
+          .message(error.getDefaultMessage())
+          .build()
+      );
     }
-    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(responses);
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+      ErrorResponse.builder().message("Bad Request").errors(errors).build()
+    );
   }
 
   @ExceptionHandler(ConstraintViolationException.class)
