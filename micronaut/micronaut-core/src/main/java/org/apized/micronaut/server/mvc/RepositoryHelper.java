@@ -95,23 +95,6 @@ public abstract class RepositoryHelper {
           });
       }
 
-      BeanIntrospection<Object> validationIntrospection = (BeanIntrospection<Object>) introspection;
-      // A search on a relationship compares the target identifier, so a value that
-      // cannot be an identifier is a client error rather than a failed query.
-      for (SearchTerm searchTerm : search) {
-        if (!(searchTerm.getValue() instanceof String text) || text.isBlank()) continue;
-        String association = searchTerm.getField().split("\\.")[0];
-        boolean modelled = validationIntrospection.getProperty(association)
-          .map(property -> Model.class.isAssignableFrom(property.getType()))
-          .orElse(false);
-        if (!modelled) continue;
-        try {
-          UUID.fromString(text);
-        } catch (IllegalArgumentException ignored) {
-          throw new BadRequestException(String.format("Invalid relationship identifier '%s'", text));
-        }
-      }
-
       termLoop:
       for (SearchTerm searchTerm : search) {
         BeanIntrospection<Object> fieldClassIntrospection = (BeanIntrospection<Object>) introspection;
@@ -158,10 +141,20 @@ public abstract class RepositoryHelper {
           }
         }
 
-        if (value instanceof UUID && fieldClassIntrospection.getProperty(field)
+        if (value != null && fieldClassIntrospection.getProperty(field)
           .map(property -> Model.class.isAssignableFrom(property.getType())).orElse(false)) {
-          from = ((PersistentEntityFrom<?, ?>) from).join(field, Join.Type.INNER);
-          field = "id";
+          if ((searchTerm.getOp() == SearchOperation.eq || searchTerm.getOp() == SearchOperation.ne)
+            && value instanceof String text) {
+            try {
+              value = UUID.fromString(text);
+            } catch (IllegalArgumentException ignored) {
+              throw new BadRequestException(String.format("Invalid relationship identifier '%s'", text));
+            }
+          }
+          if (value instanceof UUID) {
+            from = ((PersistentEntityFrom<?, ?>) from).join(field, Join.Type.INNER);
+            field = "id";
+          }
         }
 
         switch (searchTerm.getOp()) {

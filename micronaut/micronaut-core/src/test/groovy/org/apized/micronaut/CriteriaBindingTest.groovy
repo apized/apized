@@ -28,6 +28,11 @@ class CriteriaBindingTest {
       assert combined*.id == matches*.id
       def nonMatches = repository.search([new SearchTerm('organization', SearchOperation.ne, id)], [], true).content
       assert nonMatches*.id == [UUID.fromString('55e9438c-8295-4d6e-b0a4-6b1d37aaf2a3')]
+      assert repository.search([new SearchTerm('organization', SearchOperation.eq, id.toString())], [], true).content*.id == matches*.id
+      assert repository.search([new SearchTerm('organization', SearchOperation.ne, id.toString())], [], true).content*.id == nonMatches*.id
+      assert repository.search([new SearchTerm('organization.name', SearchOperation.eq, 'Org A')], [], true).content*.id == matches*.id
+      assert repository.search([new SearchTerm('organization', SearchOperation.eq, null)], [], true).content.empty
+      assert repository.search([new SearchTerm('organization', SearchOperation.ne, null)], [], true).content.size() == 2
     } finally {
       context.close()
       ApizedContext.provider = previousProvider

@@ -145,6 +145,10 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
         )
       ) {
         var property = propOpt.get();
+        if (key.equals("id")) {
+          model.setId(parser.readValueAs(UUID.class));
+          continue;
+        }
         touched.add(property);
         ApizedContext.getSerde().getStack().push(new SerdeStackEntry(model, property));
         if (Collection.class.isAssignableFrom(property.getType())) {

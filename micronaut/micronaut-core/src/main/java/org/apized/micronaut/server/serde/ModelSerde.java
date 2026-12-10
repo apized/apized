@@ -156,6 +156,10 @@ public class ModelSerde implements Serde<Model> {
         )
       ) {
         BeanProperty<? super Model, Object> property = propOpt.get();
+        if (key.equals("id")) {
+          model.setId((UUID) defaultDeserialize(decoder, context, property));
+          continue;
+        }
         touched.add(property);
         ApizedContext.getSerde().getStack().push(new SerdeStackEntry(model, property));
         if (Collection.class.isAssignableFrom(property.getType())) {
