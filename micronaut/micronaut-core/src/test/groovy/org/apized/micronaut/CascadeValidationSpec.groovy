@@ -46,6 +46,42 @@ class CascadeValidationSpec extends Specification {
     result.messages.any { it.contains('example.Sample association address') && it.contains('CascadeType.PERSIST') }
   }
 
+  def 'rejects an owning many-to-many without an inverse collection'() {
+    when:
+    def result = compile('''
+      package example;
+      import jakarta.persistence.*;
+      import org.apized.core.model.*;
+      class Item extends BaseModel { private String name; }
+      @Apized(layers = {}) class Sample extends BaseModel {
+        @ManyToMany @JoinTable(name = "sample_items", joinColumns = @JoinColumn(name = "sample_id"), inverseJoinColumns = @JoinColumn(name = "item_id")) java.util.List<Item> items;
+      }
+    ''')
+
+    then:
+    !result.success
+    result.messages.any { it.contains('owning many-to-many without an inverse collection') }
+  }
+
+  def 'allows an owning many-to-many with an inverse collection'() {
+    when:
+    def result = compile('''
+      package example;
+      import jakarta.persistence.*;
+      import org.apized.core.model.*;
+      class Item extends BaseModel {
+        private String name;
+        @ManyToMany(mappedBy = "items") java.util.List<Sample> samples;
+      }
+      @Apized(layers = {}) class Sample extends BaseModel {
+        @ManyToMany @JoinTable(name = "sample_items", joinColumns = @JoinColumn(name = "sample_id"), inverseJoinColumns = @JoinColumn(name = "item_id")) java.util.List<Item> items;
+      }
+    ''')
+
+    then:
+    result.success
+  }
+
   def 'allows REMOVE and orphan removal'() {
     when:
     def result = compile(model('@OneToOne(cascade = CascadeType.REMOVE, orphanRemoval = true) Object address;'))

@@ -38,6 +38,7 @@ import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.*;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.MirroredTypeException;
 import javax.lang.model.type.MirroredTypesException;
 import javax.lang.model.type.TypeMirror;
@@ -225,6 +226,70 @@ public class AnnotationProcessor extends AbstractProcessor {
     return valid;
   }
 
+  /**
+   * A Micronaut proxy resolves a collection by searching the related model through its
+   * inverse property, so an owning many-to-many needs a declared inverse collection.
+   */
+  private boolean validateUnidirectionalManyToMany(TypeElement model) {
+    boolean valid = true;
+    for (Element member : model.getEnclosedElements()) {
+      for (AnnotationMirror association : member.getAnnotationMirrors()) {
+        if (!annotationName(association).equals("jakarta.persistence.ManyToMany")) continue;
+        if (annotationString(association, "mappedBy").map(value -> !value.isEmpty()).orElse(false)) continue;
+        TypeElement target = collectionElement(member);
+        if (target == null || hasInverse(target, model, member.getSimpleName().toString())) continue;
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,
+          "Micronaut @Apized model " + model.getQualifiedName() + " association " + member.getSimpleName()
+            + " is an owning many-to-many without an inverse collection; declare "
+            + "ManyToMany(mappedBy = \"" + member.getSimpleName() + "\") on " + target.getQualifiedName() + ".",
+          member, association);
+        valid = false;
+      }
+    }
+    return valid;
+  }
+
+  private String annotationName(AnnotationMirror annotation) {
+    return ((TypeElement) annotation.getAnnotationType().asElement()).getQualifiedName().toString();
+  }
+
+  private Optional<String> annotationString(AnnotationMirror annotation, String attribute) {
+    return annotation.getElementValues().entrySet().stream()
+      .filter(entry -> entry.getKey().getSimpleName().contentEquals(attribute))
+      .map(entry -> String.valueOf(entry.getValue().getValue()))
+      .findFirst();
+  }
+
+  private TypeElement collectionElement(Element member) {
+    TypeMirror type = member.getKind() == ElementKind.METHOD
+      ? ((ExecutableElement) member).getReturnType()
+      : member.asType();
+    if (!(type instanceof DeclaredType declared)) return null;
+    return declared.getTypeArguments().stream()
+      .filter(argument -> argument instanceof DeclaredType)
+      .map(argument -> (TypeElement) ((DeclaredType) argument).asElement())
+      .findFirst()
+      .orElse(null);
+  }
+
+  private boolean hasInverse(TypeElement target, TypeElement owner, String field) {
+    TypeElement current = target;
+    while (current != null) {
+      for (Element member : current.getEnclosedElements()) {
+        for (AnnotationMirror association : member.getAnnotationMirrors()) {
+          if (!annotationName(association).equals("jakarta.persistence.ManyToMany")) continue;
+          if (!annotationString(association, "mappedBy").map(field::equals).orElse(false)) continue;
+          TypeElement element = collectionElement(member);
+          if (element != null && element.getQualifiedName().contentEquals(owner.getQualifiedName())) return true;
+        }
+      }
+      TypeMirror superclass = current.getSuperclass();
+      Element parent = processingEnv.getTypeUtils().asElement(superclass);
+      current = parent instanceof TypeElement ? (TypeElement) parent : null;
+    }
+    return false;
+  }
+
   private List<? extends Element> processApis(RoundEnvironment roundEnv) {
     List<? extends Element> generated = roundEnv.getElementsAnnotatedWith(Apized.class).stream().filter(it -> {
       if (it.getKind() != ElementKind.CLASS) {
@@ -232,6 +297,7 @@ public class AnnotationProcessor extends AbstractProcessor {
         return false;
       } else {
         if (!validateCascades((TypeElement) it)) return false;
+        if (!validateUnidirectionalManyToMany((TypeElement) it)) return false;
         Apized annotation = it.getAnnotation(Apized.class);
         Map<String, Object> bindings = getDefaultBindings();
         bindings.put("module", ((PackageElement) it.getEnclosingElement()).getQualifiedName().toString());
