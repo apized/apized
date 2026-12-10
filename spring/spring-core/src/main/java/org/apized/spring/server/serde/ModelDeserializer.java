@@ -68,6 +68,9 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
   public T deserialize(JsonParser parser, DeserializationContext deserializationContext) throws IOException, JacksonException {
     var introspection = BeanIntrospection.getIntrospection(type);
     boolean isId = parser.currentToken().equals(JsonToken.VALUE_STRING);
+    // Capture the addressed record before parsing: nested members of the same type
+    // clear their scope from the request while they are read.
+    UUID selfId = ApizedContext.getRequest().getPathVariables().get(StringHelper.uncapitalize(type.getSimpleName()));
     T model = null;
 
     if (parser.currentToken().equals(JsonToken.VALUE_STRING)) {
@@ -175,7 +178,7 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
       }
     }
 
-    model.setId(model.getId() != null ? model.getId() : ApizedContext.getRequest().getPathVariables().get(StringHelper.uncapitalize(type.getSimpleName())));
+    model.setId(model.getId() != null ? model.getId() : selfId);
     var service = getModelServiceFor(type);
     if (service.isPresent() && model.getId() != null) {
       model = (T) service.get().get(model.getId());
