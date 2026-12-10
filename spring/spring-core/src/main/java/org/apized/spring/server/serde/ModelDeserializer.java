@@ -266,6 +266,10 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
     while (parser.nextToken() != JsonToken.END_OBJECT) {
       String key = parser.currentName();
       parser.nextToken();
+      if ("id".equals(key)) {
+        model.setId(parser.currentToken() == JsonToken.VALUE_NULL ? null : UUID.fromString(parser.getText()));
+        continue;
+      }
       var property = introspection.getProperty(key);
       if (property.isEmpty() || property.get().isReadOnly() || property.get().hasAnnotation(JsonIgnore.class)) {
         parser.skipChildren();

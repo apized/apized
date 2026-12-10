@@ -33,6 +33,14 @@ class GeneratedApiClientIntegrationSpec extends Specification {
     def security = ApizedContext.getSecurity()
     security.setAuthenticated(admin, admin.id.toString())
     def generated = server.getBean(RemoteOrganizationService)
+    assert server.getBean(org.apized.spring.server.RemoteOrganizationDeserializer) != null
+    def mapper = server.getBean(ObjectMapper)
+    def expectedId = UUID.randomUUID()
+    def explicitMapper = tools.jackson.databind.json.JsonMapper.builder().addModule(server.getBean('apizedModelModule', tools.jackson.databind.module.SimpleModule)).build()
+    try (def ignored = org.apized.spring.federation.RemoteResponseContext.open()) {
+      assert explicitMapper.readValue('{"id":"' + expectedId + '"}', RemoteOrganization).id == expectedId
+      assert mapper.readValue('{"id":"' + expectedId + '"}', RemoteOrganization).id == expectedId
+    }
     def expandedClient = new SpringModelClient<RemoteOrganization>("http://localhost:${port}/organizations", RemoteOrganization, server.getBean(ObjectMapper), server.getBean(ApizedConfig), 'remote-test')
     def model = new RemoteOrganization(name: 'Generated client organization', billing: new Billing(companyName: 'Example Ltd', vatNumber: 'PT123456789', address: new Address(line1: 'Street', city: 'City', postalCode: '3000', country: 'PT')))
 
