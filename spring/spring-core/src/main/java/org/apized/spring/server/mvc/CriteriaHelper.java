@@ -23,6 +23,7 @@ import jakarta.persistence.criteria.*;
 import org.apized.core.ApizedConfig;
 import org.apized.core.StringHelper;
 import org.apized.core.context.ApizedContext;
+import org.apized.core.error.exception.BadRequestException;
 import org.apized.core.model.Apized;
 import org.apized.core.model.Model;
 import org.apized.core.search.SearchOperation;
@@ -171,7 +172,7 @@ public abstract class CriteriaHelper {
       try {
         return UUID.fromString(text);
       } catch (IllegalArgumentException ignored) {
-        return value;
+        throw new BadRequestException(String.format("Invalid relationship identifier '%s'", text));
       }
     }
     return value;

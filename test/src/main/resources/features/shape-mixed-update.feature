@@ -129,3 +129,18 @@ Feature: Mixed relationship updates
     Then the response status is 200
     And the response contains
       | name | Renamed through article |
+
+  # Two inline children without ids are distinct records, even with the same content.
+  Scenario: Repeating an inline child creates distinct records
+    When I create a shapeArticle as article with
+      | name | Duplicate children |
+      | tags | [ [ name: 'Copy' ], [ name: 'Copy' ] ] |
+    Then the request succeeds
+    And the responses are expanded to contain tags
+    When I get a shapeArticle with id ${article.id}
+    Then the response status is 200
+    And the response path "tags" contains 2 elements
+    When I list the shapeTags
+    Then the response status is 200
+    And the response contains
+      | total | 2 |

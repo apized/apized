@@ -20,4 +20,11 @@ public class ShapeTag extends BaseModel {
 
   @ManyToMany(mappedBy = "tags")
   private List<ShapeArticle> articles;
+
+  // Inverse sides exist so both engines can resolve the owning collections.
+  @ManyToMany(mappedBy = "primaryTags")
+  private List<ShapeKitchen> primaryKitchens;
+
+  @ManyToMany(mappedBy = "secondaryTags")
+  private List<ShapeKitchen> secondaryKitchens;
 }

@@ -65,3 +65,11 @@ Feature: Invalid and duplicate relationship references
     And the response path "tags" contains element with
       | id | ${repeated.id} |
       | name | Repeated tag |
+
+  # Spring rejects a malformed relationship id as a client error. Micronaut still
+  # reports a server error for the same request, which is a known gap.
+  @rest @spring-only
+  Scenario: A relationship search with a malformed id is a client error
+    When I list the employees with query parameters
+      | search | department=not-a-uuid |
+    Then the response status is 400
