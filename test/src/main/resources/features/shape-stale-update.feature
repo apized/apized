@@ -18,7 +18,7 @@ Feature: Stale relationship updates
       | name | Updated once |
     And the request succeeds
     When I update a shapeArticle with id ${article.id} from shape-article-stale-tags.json
-    Then the request fails
+    Then the response status is 409
     And the response path "errors" contains 1 element
     And the responses are expanded to contain tags
     When I get a shapeArticle with id ${article.id}

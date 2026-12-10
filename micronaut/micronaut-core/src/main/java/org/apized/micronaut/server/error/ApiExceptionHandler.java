@@ -63,6 +63,23 @@ public class ApiExceptionHandler implements ExceptionHandler<Throwable, HttpResp
     } else {
       log.error(exception.getMessage(), exception);
     }
+    if (isOptimisticLockFailure(exception)) {
+      log.info(exception.getMessage());
+      return HttpResponseFactory.INSTANCE.status(HttpStatus.CONFLICT).body(
+        ErrorResponse
+          .builder()
+          .errors(
+            List.of(
+              ErrorEntry
+                .builder()
+                .message(exception.getMessage())
+                .build()
+            )
+          )
+          .build()
+      );
+    }
+
     return switch (exception.getClass().getSimpleName()) {
       case "ConversionErrorException" -> {
         Matcher matcher = p.matcher(exception.getCause().getMessage());
@@ -203,5 +220,19 @@ public class ApiExceptionHandler implements ExceptionHandler<Throwable, HttpResp
         );
       }
     };
+  }
+
+  /**
+   * Data access may wrap an optimistic lock failure, so inspect the whole cause chain.
+   */
+  private static boolean isOptimisticLockFailure(Throwable exception) {
+    for (Throwable current = exception; current != null; current = current.getCause()) {
+      String name = current.getClass().getSimpleName();
+      if (name.equals("OptimisticLockException") || name.equals("OptimisticLockingFailureException")) {
+        return true;
+      }
+      if (current.getCause() == current) return false;
+    }
+    return false;
   }
 }
