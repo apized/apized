@@ -17,6 +17,9 @@ import org.apized.spring.annotation.SpringBulkBehaviourExecution;
 import org.apized.spring.server.mvc.SpringModelService;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.core.Ordered;
 #foreach( $it in $extension.service.imports )
 import $it;
 #end
@@ -28,6 +31,8 @@ import java.util.UUID;
 @Generated
 @Introspected
 @Service
+@EnableTransactionManagement(order = Ordered.HIGHEST_PRECEDENCE)
+@Transactional
 public class ${type}Service extends SpringModelService<${type}> {
   @Inject
   ${type}Repository repository;

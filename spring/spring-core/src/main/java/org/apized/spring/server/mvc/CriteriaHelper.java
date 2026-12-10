@@ -23,6 +23,7 @@ import jakarta.persistence.criteria.*;
 import org.apized.core.ApizedConfig;
 import org.apized.core.StringHelper;
 import org.apized.core.context.ApizedContext;
+import org.apized.core.error.exception.BadRequestException;
 import org.apized.core.model.Apized;
 import org.apized.core.model.Model;
 import org.apized.core.search.SearchOperation;
@@ -127,7 +128,7 @@ public abstract class CriteriaHelper {
           if (value == null) {
             criteria.add(builder.isNull(from.get(field)));
           } else if (Model.class.isAssignableFrom(from.get(field).getJavaType())) {
-            criteria.add(builder.equal(from.get(field).get("id"), value));
+            criteria.add(builder.equal(from.get(field).get("id"), identifier(value)));
           } else {
             criteria.add(builder.equal(from.get(field), value));
           }
@@ -136,7 +137,7 @@ public abstract class CriteriaHelper {
           if (value == null) {
             criteria.add(builder.isNotNull(from.get(field)));
           } else if (Model.class.isAssignableFrom(from.get(field).getJavaType())) {
-            criteria.add(builder.notEqual(from.get(field).get("id"), value));
+            criteria.add(builder.notEqual(from.get(field).get("id"), identifier(value)));
           } else {
             criteria.add(builder.notEqual(from.get(field), value));
           }
@@ -159,6 +160,22 @@ public abstract class CriteriaHelper {
     }
 
     return null;
+  }
+
+  /**
+   * Relationship searches compare against the target identifier, which is a UUID, while
+   * query parameters arrive as text. Convert when possible so the comparison uses
+   * matching types, and leave anything else untouched.
+   */
+  private static Object identifier(Object value) {
+    if (value instanceof String text) {
+      try {
+        return UUID.fromString(text);
+      } catch (IllegalArgumentException ignored) {
+        throw new BadRequestException(String.format("Invalid relationship identifier '%s'", text));
+      }
+    }
+    return value;
   }
 
   public static <T extends Model> Sort generateSort(List<SortTerm> sort) {

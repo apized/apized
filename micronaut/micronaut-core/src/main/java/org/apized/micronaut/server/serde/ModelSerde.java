@@ -69,6 +69,9 @@ public class ModelSerde implements Serde<Model> {
   })
   public Model deserialize(@NonNull Decoder decoder, @NonNull DecoderContext context, Argument<? super Model> type) throws IOException {
     BeanIntrospection<? super Model> introspection = BeanIntrospection.getIntrospection(type.getType());
+    // Capture the addressed record before parsing: nested members of the same type
+    // clear their scope from the request while they are read.
+    UUID selfId = ApizedContext.getRequest().getPathVariables().get(StringHelper.uncapitalize(type.getTypeString(true)));
     boolean isId = false;
     Model model;
 
@@ -185,7 +188,7 @@ public class ModelSerde implements Serde<Model> {
     }
     decoder.close();
 
-    model.setId(model.getId() != null ? model.getId() : ApizedContext.getRequest().getPathVariables().get(StringHelper.uncapitalize(type.getTypeString(true))));
+    model.setId(model.getId() != null ? model.getId() : selfId);
     Optional<ModelService> service = appContext.findBean(new DefaultArgument<>(ModelService.class, type.getAnnotationMetadata(), type));
     if (service.isPresent() && model.getId() != null) {
       model = service.get().get(model.getId());

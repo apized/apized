@@ -48,6 +48,11 @@ class CommonSteps extends AbstractSteps {
     testRunner.setUserAs(user)
   }
 
+  @Given('^I make requests without credentials$')
+  def logout() {
+    testRunner.setToken(null)
+  }
+
   @Given('^the context is$')
   def context(DataTable table) {
     context.ids.putAll(table.asMap(String, String))
@@ -72,6 +77,10 @@ class CommonSteps extends AbstractSteps {
   @Given('^I list the ([^\\s]+) as ([^\\s]+)$')
   def list(String type, String alias) {
     testRunner.get(context, type, null, alias)
+  }
+  @When('^I list the ([^\\s]+) with query parameters$')
+  void listWithQuery(String type, DataTable table) {
+    testRunner.list(context, type, table.asMap(String, String))
   }
   // </editor-fold>
 
@@ -120,6 +129,14 @@ class CommonSteps extends AbstractSteps {
   def update(String type, String id, String alias, DataTable table) {
     testRunner.put(context, type, id, generatePayload(table.asMap(String, Object)), alias)
   }
+
+  // Reads raw JSON from /payloads so that values a DataTable cannot express, such as an
+  // explicit null, reach the API unchanged. String values may reference the context.
+  @Given('^I update an? ([^\\s]+) with id ([^\\s]+) from (.+)$')
+  def updateFromPayload(String type, String id, String filename) {
+    Map input = new JsonSlurper().parse(getClass().getResourceAsStream("/payloads/$filename")) as Map
+    testRunner.put(context, type, id, generatePayload(input), null)
+  }
   // </editor-fold>
 
   // <editor-fold desc="Delete">
@@ -166,6 +183,11 @@ class CommonSteps extends AbstractSteps {
   //</editor-fold>
 
   //<editor-fold desc="Response Code">
+  @Then('^the response status is (\\d+)$')
+  def responseStatusIs(int status) {
+    assert context.latestStatusCode == status
+  }
+
   @Given('^the request succeeds$')
   def success() {
     assert context.latestStatus

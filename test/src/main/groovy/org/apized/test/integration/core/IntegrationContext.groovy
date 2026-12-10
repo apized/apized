@@ -25,6 +25,7 @@ class IntegrationContext {
   Map<String, Boolean> statuses = [ : ]
   Map<String, Object> responses = [ : ]
   Boolean latestStatus
+  Integer latestStatusCode
   Object lastestResponse
 
   Object eval(String text) {
@@ -43,7 +44,12 @@ class IntegrationContext {
   }
 
   void addResponse(String type, Boolean success, String body, String alias) {
+    addResponse(type, success, body, alias, null)
+  }
+
+  void addResponse(String type, Boolean success, String body, String alias, Integer statusCode) {
     latestStatus = success
+    latestStatusCode = statusCode
     lastestResponse = body ? new JsonSlurper().parseText(body) : null
     if (alias) {
       statuses[alias] = latestStatus

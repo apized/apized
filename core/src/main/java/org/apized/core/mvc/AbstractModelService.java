@@ -371,6 +371,8 @@ public abstract class AbstractModelService<T extends Model> implements ModelServ
       processAction(plan, property, values, service, Action.UPDATE, true);
     } else if (property.hasAnnotation(ManyToMany.class) && property.getAnnotation(ManyToMany.class).stringValue("mappedBy").isPresent()) {
       log.trace("UPDATE[{}][ManyToMany][PRE] - {}", getType().getSimpleName(), property.getName());
+    } else if (property.hasAnnotation(ManyToMany.class) && getRepository().createManyToManyTargetsBeforeUpdate()) {
+      processAction(plan, property, values, service, Action.CREATE, true);
     }
   }
 
@@ -387,7 +389,9 @@ public abstract class AbstractModelService<T extends Model> implements ModelServ
       processAction(plan, property, values, service, Action.DELETE, false);
     } else if (property.hasAnnotation(ManyToMany.class) && property.getAnnotation(ManyToMany.class).stringValue("mappedBy").isEmpty()) {
       log.trace("UPDATE[{}][ManyToMany][POST] - {}", getType().getSimpleName(), property.getName());
-      processAction(plan, property, values, service, Action.CREATE, false);
+      if (!getRepository().createManyToManyTargetsBeforeUpdate()) {
+        processAction(plan, property, values, service, Action.CREATE, false);
+      }
       processManyToMany(plan, model, property, values, service);
       processAction(plan, property, values, service, Action.UPDATE, false);
     }

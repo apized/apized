@@ -35,6 +35,7 @@ import jakarta.persistence.criteria.Root;
 import org.apized.core.ApizedConfig;
 import org.apized.core.StringHelper;
 import org.apized.core.context.ApizedContext;
+import org.apized.core.error.exception.BadRequestException;
 import org.apized.core.error.exception.NotImplementedException;
 import org.apized.core.model.Apized;
 import org.apized.core.model.Model;
@@ -95,6 +96,22 @@ public abstract class RepositoryHelper {
       }
 
       BeanIntrospection<Object> fieldClassIntrospection = (BeanIntrospection<Object>) introspection;
+      // A search on a relationship compares the target identifier, so a value that
+      // cannot be an identifier is a client error rather than a failed query.
+      for (SearchTerm searchTerm : search) {
+        if (!(searchTerm.getValue() instanceof String text) || text.isBlank()) continue;
+        String association = searchTerm.getField().split("\\.")[0];
+        boolean modelled = fieldClassIntrospection.getProperty(association)
+          .map(property -> Model.class.isAssignableFrom(property.getType()))
+          .orElse(false);
+        if (!modelled) continue;
+        try {
+          UUID.fromString(text);
+        } catch (IllegalArgumentException ignored) {
+          throw new BadRequestException(String.format("Invalid relationship identifier '%s'", text));
+        }
+      }
+
       termLoop:
       for (SearchTerm searchTerm : search) {
         String field = searchTerm.getField();

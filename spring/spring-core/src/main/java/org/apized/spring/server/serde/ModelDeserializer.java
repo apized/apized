@@ -44,6 +44,7 @@ import org.apized.core.tracing.Traced;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.io.IOException;
 import java.util.*;
@@ -66,13 +67,15 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
   })
   public T deserialize(JsonParser parser, DeserializationContext deserializationContext) throws IOException, JacksonException {
     var introspection = BeanIntrospection.getIntrospection(type);
-    boolean isId = false;
+    boolean isId = parser.currentToken().equals(JsonToken.VALUE_STRING);
+    // Capture the addressed record before parsing: nested members of the same type
+    // clear their scope from the request while they are read.
+    UUID selfId = ApizedContext.getRequest().getPathVariables().get(StringHelper.uncapitalize(type.getSimpleName()));
     T model = null;
 
     if (parser.currentToken().equals(JsonToken.VALUE_STRING)) {
       String id = parser.getText();
       model = (T) getModelServiceFor(type).get().get(UUID.fromString(id));
-      isId = true;
     } else {
       model = introspection.getConstructor().instantiate();
     }
@@ -91,6 +94,7 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
         .filter(p -> scopes.isEmpty() || !scopes.stream().map(Class::getSimpleName).toList().contains(p.getName()))
         .filter(p -> !p.hasAnnotation(ApiContext.class))
         .filter(p -> p.hasAnnotation(ManyToOne.class))
+        .filter(p -> !isId)
         .filter(p -> peekedValue.getClass().equals(p.getType()))
         .forEach(p -> deserializationWrapper.setProperty(p.getName(), peekedValue));
 
@@ -149,7 +153,13 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
           List<Object> subValues = new ArrayList<>();
 
           while (parser.nextToken() != JsonToken.END_ARRAY) {
-            subValues.add(parser.readValueAs(subType));
+            Object subValue = parser.readValueAs(subType);
+            // A repeated reference to the same persisted record describes one link.
+            // New records have no id yet and stay distinct.
+            if (!(subValue instanceof Model subModel) || subModel.getId() == null || subValues.stream()
+              .noneMatch(existing -> existing instanceof Model existingModel && subModel.getId().equals(existingModel.getId()))) {
+              subValues.add(subValue);
+            }
             ApizedContext.getRequest().getPathVariables().remove(StringHelper.uncapitalize(subType.getSimpleName()));
           }
 
@@ -168,11 +178,18 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
       }
     }
 
-    model.setId(model.getId() != null ? model.getId() : ApizedContext.getRequest().getPathVariables().get(StringHelper.uncapitalize(type.getSimpleName())));
+    model.setId(model.getId() != null ? model.getId() : selfId);
     var service = getModelServiceFor(type);
     if (service.isPresent() && model.getId() != null) {
       model = (T) service.get().get(model.getId());
       BeanWrapper<Model> wrapper = BeanWrapper.getWrapper(model);
+      T original = introspection.getConstructor().instantiate();
+      BeanWrapper<Model> originalWrapper = BeanWrapper.getWrapper(original);
+      original.setId(model.getId());
+      touched.forEach(p -> originalWrapper.setProperty(p.getName(),
+        snapshotValue(wrapper.getProperty(p.getName(), p.getType()).orElse(null))));
+      model._getModelMetadata().setOriginal(original);
+      rejectStaleVersion(touched, wrapper, deserializationWrapper);
       touched.forEach(p ->
         wrapper.setProperty(p.getName(), deserializationWrapper.getProperty(p.getName(), p.getType()).orElse(null))
       );
@@ -192,6 +209,35 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
     model._getModelMetadata().getTouched().addAll(touched.stream().map(Named::getName).toList());
 
     return model;
+  }
+
+  /**
+   * A client that sends a version is asking for optimistic concurrency: writing over a
+   * newer stored record must lose the update instead of replacing it. The loaded entity
+   * is managed by Hibernate, so its version cannot be moved backwards for the lock check;
+   * detect the mismatch here and let the usual conflict response handle it.
+   */
+  private void rejectStaleVersion(List<BeanProperty<T, Object>> touched, BeanWrapper<Model> wrapper, BeanWrapper<Model> submitted) {
+    if (touched.stream().noneMatch(property -> property.getName().equals("version"))) return;
+    Long current = (Long) wrapper.getProperty("version", Long.class).orElse(null);
+    Long supplied = (Long) submitted.getProperty("version", Long.class).orElse(null);
+    if (current != null && supplied != null && !current.equals(supplied)) {
+      throw new OptimisticLockingFailureException(
+        String.format("%s %s was modified by another request (submitted version %s, current version %s)", type.getSimpleName(), wrapper.getProperty("id", UUID.class).orElse(null), supplied, current)
+      );
+    }
+  }
+
+  private Object snapshotValue(Object value) {
+    if (value instanceof Map<?, ?> map) {
+      Map<Object, Object> copy = new LinkedHashMap<>();
+      map.forEach((key, entry) -> copy.put(key, snapshotValue(entry)));
+      return copy;
+    }
+    if (value instanceof List<?> list) {
+      return list.stream().map(this::snapshotValue).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
+    return value;
   }
 
   private Optional<ModelService<? extends Model>> getModelServiceFor(Class<? extends Model> type) {

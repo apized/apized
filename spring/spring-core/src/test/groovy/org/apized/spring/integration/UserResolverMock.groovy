@@ -26,6 +26,8 @@ import org.springframework.stereotype.Component
 class UserResolverMock extends AbstractSpringUserResolverMock {
   @Override
   Map<String, User> getKnownUsers() {
-    [ admin: new User(username: "admin@apized.com", name: "Apized Admin", permissions: [ '*' ]) ]
+    [ admin: new User(username: "admin@apized.com", name: "Apized Admin", permissions: [ '*' ]),
+      reader: new User(username: "reader@apized.com", name: "Reader", permissions: [ 'server.organization.get', 'server.organization.list' ]),
+      author: new User(username: "author@apized.com", name: "Author", permissions: [ 'server.shapeArticle.*' ]) ]
   }
 }

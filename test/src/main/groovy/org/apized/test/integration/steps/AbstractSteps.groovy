@@ -100,7 +100,7 @@ abstract class AbstractSteps {
         if (value instanceof List) {
           value = value.collect {
             if (it instanceof String) {
-              context.eval(value as String)
+              context.eval(it as String)
             } else {
               generatePayload(it as Map)
             }

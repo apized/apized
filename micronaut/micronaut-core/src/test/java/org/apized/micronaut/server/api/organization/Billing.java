@@ -17,7 +17,6 @@
 package org.apized.micronaut.server.api.organization;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToOne;
 import jakarta.validation.constraints.NotBlank;
@@ -48,6 +47,6 @@ public class Billing extends BaseModel {
   private String vatNumber;
 
   @NotNull
-  @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
+  @OneToOne(orphanRemoval = true)
   private Address address;
 }

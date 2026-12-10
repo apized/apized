@@ -58,6 +58,29 @@ Maven consumers can import `org.apized:apized-bom` as a `pom` with `import`
 scope in `dependencyManagement`, using the corresponding Apized release
 version, then declare modules without versions.
 
+## Micronaut relationship cascade restriction
+
+For Micronaut `@Apized` models, `CascadeType.PERSIST` and `CascadeType.ALL` are
+not supported on JPA relationship annotations. The annotation processor rejects
+these values because Micronaut Data and Apized's execution plan can both persist
+nested entities or join rows. This is a breaking change for existing models that
+use either value, including in an array of cascade options.
+
+Remove `PERSIST` or `ALL` from those relationships and let Apized's generated
+service manage nested persistence. If cascading deletion is required, configure
+`CascadeType.REMOVE` explicitly; `orphanRemoval` remains a separate option.
+Review application behavior and test migrations before upgrading. This restriction
+is specific to the Micronaut engine; it does not apply to Spring.
+
+For the same reason, a Micronaut `@Apized` model with an owning many-to-many
+(`@ManyToMany` without `mappedBy`) must declare an inverse collection on the related
+model, `@ManyToMany(mappedBy = "<field>")`. The annotation processor rejects the model
+otherwise, because the generated proxy resolves the collection through that inverse and
+cannot do so without it. Spring does not have this restriction.
+
+Collection-valued relationships are supported as `List`; other collection types are not
+yet supported for `@Apized` associations.
+
 ## Developing and releasing
 
 Use Java 21 and the checked-in Gradle 8.10.1 wrapper. `./gradlew publishToMavenLocal`

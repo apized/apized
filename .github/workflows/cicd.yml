@@ -1,5 +1,6 @@
 name: CI/CD
 on:
+  pull_request:
   push:
     branches:
       - main
@@ -24,6 +25,15 @@ jobs:
         with:
           java-version: '21'
           distribution: 'adopt'
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - name: Run tests
         run: ./gradlew clean testCodeCoverageReport --info
         env:
@@ -31,6 +41,7 @@ jobs:
 
 
   publish:
+    if: github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -42,6 +53,15 @@ jobs:
         with:
           java-version: '21'
           distribution: 'adopt'
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - name: Publish jars
         run: ./gradlew clean publish
         env:
@@ -61,6 +81,15 @@ jobs:
         with:
           java-version: '21'
           distribution: 'adopt'
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - name: Publish plugin
         run: ./gradlew clean publishPlugins
         env:
