@@ -32,31 +32,6 @@ class RemoteMutationSerializationSpec extends Specification {
     !RemoteRequestContext.active
   }
 
-  def 'request accepts an explicitly null collection and subsequent fields'() {
-    given:
-    def previousProvider = org.apized.core.context.ApizedContext.provider
-    org.apized.core.context.ApizedContext.provider = new org.apized.spring.context.SpringContextProvider()
-    def deserializer = new ModelDeserializer(Organization)
-    deserializer.@appContext = Stub(org.springframework.context.ApplicationContext) {
-      getBeanNamesForType(_ as org.springframework.core.ResolvableType) >> ([] as String[])
-    }
-    def mapper = JsonMapper.builder()
-      .addModule(new WebMvcConfig().apizedModelModule([deserializer], null))
-      .build()
-
-    when:
-    def model = mapper.readValue('{"departments":null,"name":"updated"}', Organization)
-
-    then:
-    model.departments == null
-    model.name == 'updated'
-    model._getModelMetadata().touched.containsAll(['departments', 'name'])
-
-    cleanup:
-    org.apized.core.context.ApizedContext.destroy()
-    org.apized.core.context.ApizedContext.provider = previousProvider
-  }
-
   def 'update without touched fields fails before sending'() {
     given:
     def client = new SpringModelClient('http://localhost:1/items', Organization, new JsonMapper(), new ApizedConfig(), null)

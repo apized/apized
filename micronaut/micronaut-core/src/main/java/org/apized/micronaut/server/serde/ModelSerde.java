@@ -167,9 +167,7 @@ public class ModelSerde implements Serde<Model> {
         }
         touched.add(property);
         ApizedContext.getSerde().getStack().push(new SerdeStackEntry(model, property));
-        if (Collection.class.isAssignableFrom(property.getType()) && decoder.decodeNull()) {
-          deserializationWrapper.setProperty(key, null);
-        } else if (Collection.class.isAssignableFrom(property.getType())) {
+        if (Collection.class.isAssignableFrom(property.getType())) {
           //noinspection rawtypes
           Class subType = property.asArgument().getTypeParameters()[0].getType();
           Deserializer<?> deserializer = context.findDeserializer(subType);

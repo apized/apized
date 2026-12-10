@@ -15,7 +15,8 @@ class CriteriaBindingTest {
   void associationUuidSearch() {
     def previousProvider = ApizedContext.provider
     ApizedContext.provider = [get: { new ApizedContext(new RequestContext(), new SecurityContext(), null, null, null, null) }, destroy: {}] as ContextProvider
-    def context = ApplicationContext.run('test')
+    def database = "jdbc:tc:postgresql:12:///criteria_${UUID.randomUUID().toString().replace('-', '')}"
+    def context = ApplicationContext.run(['datasources.default.url': database], 'test')
     try {
       def repository = context.getBean(BillingRepository)
       def id = UUID.fromString('3fedcab7-97b7-4f81-b49f-2a70864f7cfa')

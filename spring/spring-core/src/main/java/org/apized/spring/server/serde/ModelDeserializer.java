@@ -156,7 +156,7 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
         touched.add(property);
         ApizedContext.getSerde().getStack().push(new SerdeStackEntry(model, property));
         if (Collection.class.isAssignableFrom(property.getType()) && parser.currentToken() == JsonToken.VALUE_NULL) {
-          deserializationWrapper.setProperty(key, null);
+          throw new IllegalArgumentException("Collection property cannot be null: " + key);
         } else if (Collection.class.isAssignableFrom(property.getType())) {
           Class subType = property.asArgument().getTypeParameters()[0].getType();
           List<Object> subValues = new ArrayList<>();
