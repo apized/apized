@@ -72,6 +72,15 @@ service manage nested persistence. If cascading deletion is required, configure
 Review application behavior and test migrations before upgrading. This restriction
 is specific to the Micronaut engine; it does not apply to Spring.
 
+For the same reason, a Micronaut `@Apized` model with an owning many-to-many
+(`@ManyToMany` without `mappedBy`) must declare an inverse collection on the related
+model, `@ManyToMany(mappedBy = "<field>")`. The annotation processor rejects the model
+otherwise, because the generated proxy resolves the collection through that inverse and
+cannot do so without it. Spring does not have this restriction.
+
+Collection-valued relationships are supported as `List`; other collection types are not
+yet supported for `@Apized` associations.
+
 ## Developing and releasing
 
 Use Java 21 and the checked-in Gradle 8.10.1 wrapper. `./gradlew publishToMavenLocal`
