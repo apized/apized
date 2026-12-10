@@ -68,7 +68,7 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
   public T deserialize(JsonParser parser, DeserializationContext deserializationContext) throws JacksonException {
     var introspection = BeanIntrospection.getIntrospection(type);
     if (RemoteResponseContext.isActive()) {
-      return deserializeRemote(parser, introspection);
+      return deserializeRemote(parser, deserializationContext, introspection);
     }
     boolean isId = parser.currentToken().equals(JsonToken.VALUE_STRING);
     // Capture the addressed record before parsing: nested members of the same type
@@ -155,7 +155,9 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
         }
         touched.add(property);
         ApizedContext.getSerde().getStack().push(new SerdeStackEntry(model, property));
-        if (Collection.class.isAssignableFrom(property.getType())) {
+        if (Collection.class.isAssignableFrom(property.getType()) && parser.currentToken() == JsonToken.VALUE_NULL) {
+          deserializationWrapper.setProperty(key, null);
+        } else if (Collection.class.isAssignableFrom(property.getType())) {
           Class subType = property.asArgument().getTypeParameters()[0].getType();
           List<Object> subValues = new ArrayList<>();
 
@@ -251,7 +253,7 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
     return value;
   }
 
-  private T deserializeRemote(JsonParser parser, BeanIntrospection<T> introspection) throws IOException {
+  private T deserializeRemote(JsonParser parser, DeserializationContext ctxt, BeanIntrospection<T> introspection) {
     T model = introspection.getConstructor().instantiate();
     BeanWrapper<T> wrapper = BeanWrapper.getWrapper(model);
     if (parser.currentToken() == JsonToken.VALUE_STRING) {
@@ -259,7 +261,7 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
       return model;
     }
     if (parser.currentToken() != JsonToken.START_OBJECT) {
-      throw new IOException("Invalid federated model response");
+      throw new IllegalArgumentException("Invalid federated model response");
     }
     while (parser.nextToken() != JsonToken.END_OBJECT) {
       String key = parser.currentName();
@@ -275,10 +277,10 @@ public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
         value = null;
       } else if (Collection.class.isAssignableFrom(prop.getType())) {
         Class<?> elementType = prop.asArgument().getTypeParameters()[0].getType();
-        if (parser.currentToken() != JsonToken.START_ARRAY) throw new IOException("Invalid federated collection");
-        var collectionType = ((com.fasterxml.jackson.databind.ObjectMapper) parser.getCodec()).getTypeFactory().constructCollectionType(
+        if (parser.currentToken() != JsonToken.START_ARRAY) throw new IllegalArgumentException("Invalid federated collection");
+        var collectionType = ctxt.getTypeFactory().constructCollectionType(
           (Class<? extends Collection>) (Class<?>) prop.getType(), elementType);
-        value = parser.getCodec().readValue(parser, collectionType);
+        value = ctxt.readValue(parser, collectionType);
       } else {
         value = parser.readValueAs(prop.getType());
       }

@@ -33,6 +33,27 @@ class RemoteMutationSerializationSpec extends Specification {
     context?.close()
   }
 
+  def 'request accepts an explicitly null collection and subsequent fields'() {
+    given:
+    def previousProvider = org.apized.core.context.ApizedContext.provider
+    org.apized.core.context.ApizedContext.provider = new org.apized.micronaut.context.MicronautContextProvider()
+    def context = ApplicationContext.run(['datasources.default.enabled': false, 'flyway.datasources.default.enabled': false])
+    def mapper = context.getBean(ObjectMapper)
+
+    when:
+    def model = mapper.readValue('{"departments":null,"name":"updated"}', Organization)
+
+    then:
+    model.departments == null
+    model.name == 'updated'
+    model._getModelMetadata().touched.containsAll(['departments', 'name'])
+
+    cleanup:
+    org.apized.core.context.ApizedContext.destroy()
+    org.apized.core.context.ApizedContext.provider = previousProvider
+    context?.close()
+  }
+
   def 'update without touched fields fails before sending'() {
     given:
     def context = ApplicationContext.run(['datasources.default.enabled': false, 'flyway.datasources.default.enabled': false])

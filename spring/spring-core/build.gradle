@@ -35,6 +35,8 @@ dependencies {
   testAnnotationProcessor 'io.micronaut.serde:micronaut-serde-processor'
 
   testCompileOnly 'org.projectlombok:lombok:1.18.48'
+  testRuntimeOnly 'org.projectlombok:lombok:1.18.48'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
   testRuntimeOnly 'org.postgresql:postgresql'
   testRuntimeOnly 'org.flywaydb:flyway-database-postgresql'
   testRuntimeOnly platform("io.micronaut.platform:micronaut-platform:${micronautVersion}")
@@ -54,13 +56,25 @@ tasks.register('federationProtocolTest', Test) {
   }
 }
 
+tasks.named('test', Test) {
+  doFirst {
+    systemProperty 'processorTestClasspath', sourceSets.test.runtimeClasspath.asPath
+  }
+}
+
 tasks.register('federationTest', Test) {
+  doFirst {
+    systemProperty 'processorTestClasspath', sourceSets.test.runtimeClasspath.asPath
+  }
   description = 'Runs focused federation HTTP client tests.'
   group = 'verification'
   testClassesDirs = sourceSets.test.output.classesDirs
   classpath = sourceSets.test.runtimeClasspath
   useJUnitPlatform()
-  filter { includeTestsMatching 'org.apized.spring.SpringModelClientSpec' }
+  filter {
+    includeTestsMatching 'org.apized.spring.SpringModelClientSpec'
+    includeTestsMatching 'org.apized.spring.FederatedProcessorSpec'
+  }
 }
 
 tasks.register('federationIntegrationTest', Test) {

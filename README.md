@@ -115,6 +115,9 @@ they do not participate in local execution plans, cascades or transactions. Bulk
 unbounded lists and bypassing automatic filters are not supported; use paginated lists.
 For updates, mark each changed property in `model._getModelMetadata().getTouched()`;
 updates without touched fields are rejected, and an explicitly touched null is sent.
+A known Micronaut server-side proxy/cascade issue can cause nested updates to fail when
+an unchanged relationship is cascaded; the fix is being handled separately and is not yet
+merged here. Verify nested updates against the deployed server before relying on them.
 The existing `@Federation` nested-read behavior is unchanged. The typed client remains
 experimental: test it with the target model and server, particularly expanded relationships,
 search/sort binding, caller authorization and upstream failures. Some search values (including

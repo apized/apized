@@ -1,6 +1,8 @@
 package org.apized.spring
 
+import tools.jackson.databind.ObjectMapper
 import org.apized.core.ApizedConfig
+import org.apized.spring.federation.SpringModelClient
 import org.apized.core.context.ApizedContext
 import org.apized.core.security.model.User
 import org.apized.spring.server.Application
@@ -10,7 +12,7 @@ import org.apized.spring.server.api.address.Address
 import org.apized.spring.server.api.organization.Billing
 import org.apized.test.integration.mocks.AbstractUserResolverMock
 import org.springframework.boot.SpringApplication
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext
+import org.springframework.boot.web.server.context.WebServerApplicationContext
 import spock.lang.Specification
 
 class GeneratedApiClientIntegrationSpec extends Specification {
@@ -22,7 +24,7 @@ class GeneratedApiClientIntegrationSpec extends Specification {
     socket.close()
     def application = new SpringApplication(Application)
     application.setAdditionalProfiles('test')
-    def server = (ServletWebServerApplicationContext) application.run("--server.port=${port}", "--apized.federation.remote-test.base-url=http://localhost:${port}")
+    def server = (WebServerApplicationContext) application.run("--server.port=${port}", "--apized.federation.remote-test.base-url=http://localhost:${port}")
     def resolver = server.getBean(AbstractUserResolverMock)
     def admin = new User(id: UUID.randomUUID(), permissions: ['*'])
     def other = new User(id: UUID.randomUUID(), permissions: [])
@@ -31,6 +33,7 @@ class GeneratedApiClientIntegrationSpec extends Specification {
     def security = ApizedContext.getSecurity()
     security.setAuthenticated(admin, admin.id.toString())
     def generated = server.getBean(RemoteOrganizationService)
+    def expandedClient = new SpringModelClient<RemoteOrganization>("http://localhost:${port}/organizations", RemoteOrganization, server.getBean(ObjectMapper), server.getBean(ApizedConfig), 'remote-test')
     def model = new RemoteOrganization(name: 'Generated client organization', billing: new Billing(companyName: 'Example Ltd', vatNumber: 'PT123456789', address: new Address(line1: 'Street', city: 'City', postalCode: '3000', country: 'PT')))
 
     when:
@@ -41,6 +44,22 @@ class GeneratedApiClientIntegrationSpec extends Specification {
     created.id != null
     fetched.id == created.id
     fetched.name == 'Generated client organization'
+
+    when:
+    def billingUpdate = new Billing(id: fetched.billing.id, companyName: 'Updated Ltd')
+    billingUpdate._getModelMetadata().touched.add('companyName')
+    def nestedUpdate = new RemoteOrganization(billing: billingUpdate)
+    nestedUpdate._getModelMetadata().touched.add('billing')
+    generated.update(created.id, nestedUpdate)
+    def afterNestedUpdate = expandedClient.get(created.id, ['*', 'billing.*', 'billing.address.*'])
+
+    then:
+    afterNestedUpdate.name == 'Generated client organization'
+    afterNestedUpdate.billing.id == fetched.billing.id
+    afterNestedUpdate.billing.companyName == 'Updated Ltd'
+    afterNestedUpdate.billing.vatNumber == 'PT123456789'
+    afterNestedUpdate.billing.address.line1 == 'Street'
+    afterNestedUpdate.billing.address.city == 'City'
 
     when:
     security.setAuthenticated(other, other.id.toString())

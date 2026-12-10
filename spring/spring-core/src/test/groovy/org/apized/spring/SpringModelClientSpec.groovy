@@ -1,6 +1,6 @@
 package org.apized.spring
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
 import com.sun.net.httpserver.HttpServer
 import org.apized.core.ApizedConfig
 import org.apized.core.FederationConfig
@@ -26,7 +26,7 @@ class SpringModelClientSpec extends Specification {
     }
     server.start()
     def config = new ApizedConfig(token: 'fallback', federation: [remote: new FederationConfig(headers: [Authorization: 'Bearer configured'], queryParams: ['version=2'])])
-    def client = new SpringModelClient<RemoteOrganization>("http://127.0.0.1:${server.address.port}/items", RemoteOrganization, new ObjectMapper(), config, 'remote')
+    def client = new SpringModelClient<RemoteOrganization>("http://127.0.0.1:${server.address.port}/items", RemoteOrganization, new JsonMapper(), config, 'remote')
     def id = UUID.randomUUID()
 
     when:
