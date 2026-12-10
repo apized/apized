@@ -27,6 +27,7 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Properties;
 
 
@@ -57,8 +58,8 @@ public class ApizedSpringPlugin implements Plugin<Project> {
       project.getPlugins().apply(DependencyManagementPlugin.class);
       project.getPlugins().apply(DockerSpringBootApplicationPlugin.class);
       project.getPlugins().withType(JavaPlugin.class, plugin -> {
-        project.getDependencies().add("annotationProcessor", "org.projectlombok:lombok:1.18.30");
-        project.getDependencies().add("compileOnly", "org.projectlombok:lombok:1.18.30");
+        project.getDependencies().add("annotationProcessor", "org.projectlombok:lombok:1.18.48");
+        project.getDependencies().add("compileOnly", "org.projectlombok:lombok:1.18.48");
       });
 
       project.getRepositories().maven(r -> {
@@ -89,10 +90,14 @@ public class ApizedSpringPlugin implements Plugin<Project> {
       project.getDependencies().add("annotationProcessor", String.format("org.apized:spring-core:%s", apizedVersion));
       project.getDependencies().add("implementation", String.format("org.apized:spring-core:%s", apizedVersion));
 
-      project.getDependencies().add("annotationProcessor", String.format("io.micronaut:micronaut-inject-java:%s", micronautVersion));
-      project.getDependencies().add("annotationProcessor", "io.micronaut.serde:micronaut-serde-processor:2.11.0");
-      project.getDependencies().add("compileOnly", String.format("io.micronaut.data:micronaut-data-model:%s", "4.10.5"));
-      project.getDependencies().add("runtimeOnly", String.format("io.micronaut:micronaut-aop:%s", micronautVersion));
+      for (String configuration : List.of("annotationProcessor", "compileOnly", "runtimeOnly")) {
+        project.getDependencies().add(configuration, project.getDependencies().platform(
+          String.format("io.micronaut.platform:micronaut-platform:%s", micronautVersion)));
+      }
+      project.getDependencies().add("annotationProcessor", "io.micronaut:micronaut-inject-java");
+      project.getDependencies().add("annotationProcessor", "io.micronaut.serde:micronaut-serde-processor");
+      project.getDependencies().add("compileOnly", "io.micronaut.data:micronaut-data-model");
+      project.getDependencies().add("runtimeOnly", "io.micronaut:micronaut-aop");
 
       project.getDependencies().add("testImplementation", String.format("org.apized:spring-test:%s", apizedVersion));
 

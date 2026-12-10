@@ -17,7 +17,6 @@
 package org.apized.spring.server.api.employee;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import io.hypersistence.utils.hibernate.type.json.JsonType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
@@ -30,7 +29,8 @@ import org.apized.core.model.BaseModel;
 import org.apized.spring.server.api.address.Address;
 import org.apized.spring.server.api.department.Department;
 import org.apized.spring.server.api.organization.Organization;
-import org.hibernate.annotations.Type;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
@@ -58,7 +58,7 @@ public class Employee extends BaseModel {
 //  @ApiContext(property = "employees")
   private Department department;
 
-  @Type(JsonType.class)
+  @JdbcTypeCode(SqlTypes.JSON)
   @Federation(value = "catalogopolis", type = "Doctor", uri = "/objects/{catalogopolisId}")
   private Doctor favoriteDoctor;
 }

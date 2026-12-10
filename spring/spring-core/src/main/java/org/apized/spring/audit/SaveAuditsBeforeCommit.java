@@ -16,7 +16,7 @@
 
 package org.apized.spring.audit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apized.core.context.ApizedContext;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import java.io.IOException;
+import tools.jackson.core.JacksonException;
 
 @Slf4j
 @Component
@@ -44,7 +44,7 @@ class SaveAuditsBeforeCommit {
         {
           try {
             log.debug("{}[{}]: {}", it.getTarget(), it.getId(), mapper.writeValueAsString(it.getPayload()));
-          } catch (IOException e) {
+          } catch (JacksonException e) {
             //Do nothing
           }
         }

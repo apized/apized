@@ -4,7 +4,7 @@ package ${module};
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micronaut.core.annotation.Introspected;
 import io.micronaut.core.annotation.Nullable;
-import io.micronaut.core.beans.BeanWrapper;
+import io.micronaut.core.beans.BeanIntrospection;
 import lombok.Generated;
 import org.apized.micronaut.server.ModelResolver;
 
@@ -25,13 +25,11 @@ public class ${type}${d}Proxy extends ${type} {
 
   public ${type}${d}Proxy(@Nullable $type it) {
     if (it != null) {
-      BeanWrapper<${type}${d}Proxy> self = BeanWrapper.getWrapper(this);
-      BeanWrapper<${type}> wrapper = BeanWrapper.getWrapper(it);
-
-      wrapper.getBeanProperties().stream().filter(prop-> !prop.isReadOnly()).forEach(prop -> {
-          var value = wrapper.getProperty(prop.getName(), prop.asArgument()).orElse(null);
+      BeanIntrospection<${type}> introspection = BeanIntrospection.getIntrospection(${type}.class);
+      introspection.getBeanProperties().stream().filter(prop -> !prop.isReadOnly()).forEach(prop -> {
+          var value = prop.get(it);
           this.originalHasResolution = it instanceof ${type}${d}Proxy && ((${type}${d}Proxy)it)._getResolutions().containsKey(prop.getName());
-          self.setProperty(prop.getName(), value);
+          prop.set(this, value);
         }
       );
     }

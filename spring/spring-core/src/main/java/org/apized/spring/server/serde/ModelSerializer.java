@@ -18,10 +18,10 @@ package org.apized.spring.server.serde;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonStreamContext;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.TokenStreamContext;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ser.std.StdSerializer;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.beans.BeanWrapper;
@@ -36,7 +36,6 @@ import org.apized.core.tracing.Traced;
 import org.apized.spring.federation.FederationResolver;
 import org.apized.spring.server.ModelResolver;
 
-import java.io.IOException;
 import java.util.*;
 
 public class ModelSerializer extends StdSerializer<Model> {
@@ -55,14 +54,14 @@ public class ModelSerializer extends StdSerializer<Model> {
   @Traced(attributes = {
     @Traced.Attribute(key = "serde.entity", arg = "type")
   })
-  public void serialize(Model value, JsonGenerator gen, SerializerProvider serializerProvider) throws IOException {
+  public void serialize(Model value, JsonGenerator gen, SerializationContext serializerProvider) {
     gen.writeStartObject();
     BeanWrapper<Model> wrapper = BeanWrapper.getWrapper(value);
 
     List<String> paths = new ArrayList<>();
-    JsonStreamContext context = gen.getOutputContext();
+    TokenStreamContext context = gen.streamWriteContext();
     while (context != null) {
-      paths.add(context.getCurrentName());
+      paths.add(context.currentName());
       context = context.getParent();
     }
     paths = paths.stream().filter(Objects::nonNull).toList().reversed();
@@ -93,7 +92,7 @@ public class ModelSerializer extends StdSerializer<Model> {
       .toList();
 
     for (BeanProperty<? extends Model, Object> property : properties) {
-      gen.writeFieldName(property.getName());
+      gen.writeName(property.getName());
 
       boolean isCollection = Collection.class.isAssignableFrom(property.getType());
       Argument<?> subType = getSubType(property, isCollection);
@@ -148,7 +147,7 @@ public class ModelSerializer extends StdSerializer<Model> {
             if (isModel && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
               gen.writeString(((Model) subVal).getId().toString());
             } else {
-              gen.writeObject(subVal);
+              serializerProvider.writeValue(gen, subVal);
             }
           }
           gen.writeEndArray();
@@ -156,7 +155,7 @@ public class ModelSerializer extends StdSerializer<Model> {
           if (isModel && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
             gen.writeString(((Model) val).getId().toString());
           } else {
-            gen.writeObject(val);
+            serializerProvider.writeValue(gen, val);
           }
         }
       } else {

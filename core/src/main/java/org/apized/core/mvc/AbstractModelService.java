@@ -288,7 +288,7 @@ public abstract class AbstractModelService<T extends Model> implements ModelServ
       Class<Object> type = property.getType();
       if (value.isPresent()) {
         if (Collection.class.isAssignableFrom(type)) {
-          type = property.asArgument().getTypeParameters()[0].getType();
+          type = (Class<Object>) property.asArgument().getTypeParameters()[0].getType();
           values = (List<Model>) value.get();
         } else {
           values.add((Model) value.get());

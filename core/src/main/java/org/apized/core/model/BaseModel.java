@@ -18,7 +18,6 @@ package org.apized.core.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import io.hypersistence.utils.hibernate.type.json.JsonType;
 import io.micronaut.core.annotation.Introspected;
 import io.micronaut.data.annotation.TypeDef;
 import io.micronaut.data.model.DataType;
@@ -28,7 +27,8 @@ import org.apized.core.audit.annotation.AuditIgnore;
 import org.apized.core.context.ApizedContext;
 import org.apized.core.event.annotation.EventIgnore;
 import org.apized.core.federation.Federation;
-import org.hibernate.annotations.Type;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -74,7 +74,7 @@ public abstract class BaseModel implements Model {
   private LocalDateTime lastUpdatedAt;
 
   @TypeDef(type = DataType.JSON)
-  @Type(JsonType.class)
+  @JdbcTypeCode(SqlTypes.JSON)
   protected Map<String, Object> metadata = new HashMap<>();
 
   @JsonIgnore

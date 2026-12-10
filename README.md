@@ -81,9 +81,11 @@ cannot do so without it. Spring does not have this restriction.
 Collection-valued relationships are supported as `List`; other collection types are not
 yet supported for `@Apized` associations.
 
+Removing these cascades also changes direct repository cascading for updated models; verify the behavior of `REMOVE` and `orphanRemoval` for your relationships.
+
 ## Developing and releasing
 
-Use Java 21 and the checked-in Gradle 8.10.1 wrapper. `./gradlew publishToMavenLocal`
+Use Java 25 and the checked-in Gradle 9.9.3 wrapper. `./gradlew publishToMavenLocal`
 publishes the modules and BOM locally. CI's existing `./gradlew clean publish`
 publishes the BOM alongside the libraries to GitHub Packages; plugin portal
 publication runs separately on release tags. Ensure the matching BOM and

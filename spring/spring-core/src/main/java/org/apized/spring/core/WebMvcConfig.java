@@ -1,6 +1,6 @@
 package org.apized.spring.core;
 
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.module.SimpleModule;
 import org.apized.core.model.Model;
 import org.apized.spring.federation.FederationResolver;
 import org.apized.spring.server.serde.ModelDeserializer;
@@ -8,9 +8,8 @@ import org.apized.spring.server.serde.ModelSerializer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.CacheControl;
-import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.filter.ShallowEtagHeaderFilter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -21,25 +20,15 @@ import java.util.List;
 
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
-  List<ModelDeserializer<? extends Model>> deserializers;
-  FederationResolver resolver;
-
-  public WebMvcConfig(List<ModelDeserializer<? extends Model>> deserializers, FederationResolver resolver) {
-    this.deserializers = deserializers;
-    this.resolver = resolver;
-  }
-
-  @Override
+  @Bean
   @SuppressWarnings({"unchecked", "rawtypes"})
-  public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
-    (converters.stream().filter(it -> it instanceof MappingJackson2HttpMessageConverter).toList()).forEach(it -> {
-      SimpleModule module = new SimpleModule("ApizedModel");
-      module.addSerializer(new ModelSerializer(resolver));
-      for (ModelDeserializer<? extends Model> deserializer : deserializers) {
-        module.addDeserializer((Class) deserializer.getType(), deserializer);
-      }
-      ((MappingJackson2HttpMessageConverter) it).getObjectMapper().registerModule(module);
-    });
+  public SimpleModule apizedModelModule(List<ModelDeserializer<? extends Model>> deserializers, @Lazy FederationResolver resolver) {
+    SimpleModule module = new SimpleModule("ApizedModel");
+    module.addSerializer(new ModelSerializer(resolver));
+    for (ModelDeserializer<? extends Model> deserializer : deserializers) {
+      module.addDeserializer((Class) deserializer.getType(), deserializer);
+    }
+    return module;
   }
 
   @Override

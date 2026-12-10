@@ -39,7 +39,7 @@ public class ModelResolver {
     List<SortTerm> subSort = ((Map<String, Object>) sort.getOrDefault(field, new HashMap<String, Object>())).keySet().stream().map(SearchHelper::convertSort).filter(Objects::nonNull).collect(Collectors.toList());
     BeanProperty<?, Object> property = BeanIntrospection.getIntrospection(clazz).getProperty(field).orElse(null);
 
-    Argument<Object> argument = Collection.class.isAssignableFrom(property.getType()) ? Argument.of(property.asArgument().getTypeParameters()[0].getType()) : property.asArgument();
+    Argument<?> argument = Collection.class.isAssignableFrom(property.getType()) ? Argument.of(property.asArgument().getTypeParameters()[0].getType()) : property.asArgument();
     ModelService<?> service = (ModelService<?>) applicationContext.getBean(applicationContext.getBeanNamesForType(ResolvableType.forClassWithGenerics(ModelService.class, argument.getType()))[0]);
 
     if (Collection.class.isAssignableFrom(property.getType())) {

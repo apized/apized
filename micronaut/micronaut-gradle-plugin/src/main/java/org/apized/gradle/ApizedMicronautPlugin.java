@@ -55,8 +55,8 @@ public class ApizedMicronautPlugin implements Plugin<Project> {
 
       project.getPlugins().apply(MicronautApplicationPlugin.class);
       project.getPlugins().withType(JavaPlugin.class, plugin -> {
-        project.getDependencies().add("annotationProcessor", "org.projectlombok:lombok:1.18.30");
-        project.getDependencies().add("compileOnly", "org.projectlombok:lombok:1.18.30");
+        project.getDependencies().add("annotationProcessor", "org.projectlombok:lombok:1.18.48");
+        project.getDependencies().add("compileOnly", "org.projectlombok:lombok:1.18.48");
       });
 
       project.getRepositories().maven(r -> {

@@ -7,16 +7,16 @@ dependencies {
 
   api 'org.apache.groovy:groovy'
   api 'org.apache.groovy:groovy-templates'
-  api 'org.spockframework:spock-core:2.4-M1-groovy-4.0'
+  api 'org.spockframework:spock-core:2.4-groovy-5.0'
   api 'io.cucumber:cucumber-java:7.18.1'
   api 'io.cucumber:cucumber-junit:7.18.1'
   api 'io.rest-assured:rest-assured'
 
-  api "org.testcontainers:mysql"
-  api 'org.testcontainers:postgresql'
-  api 'org.testcontainers:oracle-xe'
+  api "org.testcontainers:testcontainers-mysql"
+  api 'org.testcontainers:testcontainers-postgresql'
+  api 'org.testcontainers:testcontainers-oracle-xe'
   api 'io.micronaut.testresources:micronaut-test-resources-jdbc-oracle-xe'
-  api 'org.testcontainers:mssqlserver'
+  api 'org.testcontainers:testcontainers-mssqlserver'
   api 'io.micronaut.testresources:micronaut-test-resources-jdbc-mssql'
 
   runtimeOnly 'org.junit.jupiter:junit-jupiter'

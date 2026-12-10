@@ -18,11 +18,11 @@ package org.apized.spring.server.serde;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JacksonException;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanProperty;
@@ -46,10 +46,9 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
 import org.springframework.dao.OptimisticLockingFailureException;
 
-import java.io.IOException;
 import java.util.*;
 
-public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
+public class ModelDeserializer<T extends Model> extends ValueDeserializer<T> {
   @Inject
   ApplicationContext appContext;
 
@@ -65,7 +64,7 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
   @Traced(attributes = {
     @Traced.Attribute(key = "serde.entity", arg = "type")
   })
-  public T deserialize(JsonParser parser, DeserializationContext deserializationContext) throws IOException, JacksonException {
+  public T deserialize(JsonParser parser, DeserializationContext deserializationContext) throws JacksonException {
     var introspection = BeanIntrospection.getIntrospection(type);
     boolean isId = parser.currentToken().equals(JsonToken.VALUE_STRING);
     // Capture the addressed record before parsing: nested members of the same type
@@ -146,6 +145,10 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
         )
       ) {
         var property = propOpt.get();
+        if (key.equals("id")) {
+          model.setId(parser.readValueAs(UUID.class));
+          continue;
+        }
         touched.add(property);
         ApizedContext.getSerde().getStack().push(new SerdeStackEntry(model, property));
         if (Collection.class.isAssignableFrom(property.getType())) {
@@ -190,6 +193,10 @@ public class ModelDeserializer<T extends Model> extends JsonDeserializer<T> {
         snapshotValue(wrapper.getProperty(p.getName(), p.getType()).orElse(null))));
       model._getModelMetadata().setOriginal(original);
       rejectStaleVersion(touched, wrapper, deserializationWrapper);
+      var originalJsonValues = model._getModelMetadata().getOriginalJsonValues();
+      touched.stream()
+        .filter(p -> Map.class.isAssignableFrom(p.getType()))
+        .forEach(p -> originalJsonValues.put(p.getName(), snapshotValue(wrapper.getProperty(p.getName(), p.getType()).orElse(null))));
       touched.forEach(p ->
         wrapper.setProperty(p.getName(), deserializationWrapper.getProperty(p.getName(), p.getType()).orElse(null))
       );
