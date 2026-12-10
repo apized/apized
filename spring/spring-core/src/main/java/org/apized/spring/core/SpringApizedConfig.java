@@ -20,8 +20,6 @@ import org.apized.core.ApizedConfig;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.Map;
-
 
 /**
  * Properties to configure apized.
@@ -34,18 +32,4 @@ public class SpringApizedConfig extends ApizedConfig {
     ApizedConfig.engine = "spring";
   }
 
-  /**
-   * The slug for this application. This will be used as the base for permissions.
-   */
-  private String slug;
-
-  /**
-   * The token for this application to use. Only needed if security is enabled (by providing an implementation of UserResolver)
-   */
-  private String token;
-
-  /**
-   * Known apis that can be used for federation.
-   */
-  private Map<String, String> federation;
 }

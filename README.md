@@ -83,6 +83,53 @@ yet supported for `@Apized` associations.
 
 Removing these cascades also changes direct repository cascading for updated models; verify the behavior of `REMOVE` and `orphanRemoval` for your relationships.
 
+## Typed remote model services (experimental)
+
+In addition to existing field-level nested-read federation, annotate a remote model with
+an alias and a collection path to generate an injectable service:
+
+```java
+@Federated(value = "catalog", uri = "/items")
+public class CatalogItem extends BaseModel {
+  // Model properties with getters and setters
+}
+```
+
+Configure `apized.federation.catalog.base-url` to the trusted remote service's base URL.
+The Micronaut and Spring processors generate `CatalogItemService`, an injectable
+`ModelService<CatalogItem>`; inject it to perform explicit paginated reads and remote
+mutations. The path is relative to the configured base URL, must start with `/`, and cannot
+contain placeholders. The generated service fails to initialize if the alias or base URL
+is missing or invalid. Bare `@Federated` remains supported for nested-read reference models
+and does not generate a service.
+
+Typed remote calls forward the current security-context bearer token and fail when no
+caller token is available; configured federation Authorization headers and the global service
+token are not used by this client. The target must trust the caller token for its audience;
+there is no token exchange. Do not send caller credentials to an untrusted target. Background
+jobs and `runAs` calls that change the effective user fail closed until a matching token is
+explicitly authenticated; the original caller's token is never substituted for another user.
+The existing nested-read resolver retains its separate configured-service-
+credential behavior. Remote writes are independent HTTP requests:
+they do not participate in local execution plans, cascades or transactions. Bulk operations,
+unbounded lists and bypassing automatic filters are not supported; use paginated lists.
+For updates, mark each changed property in `model._getModelMetadata().getTouched()`;
+updates without touched fields are rejected, and an explicitly touched null is sent.
+A known Micronaut server-side proxy/cascade issue can cause nested updates to fail when
+an unchanged relationship is cascaded; the fix is being handled separately and is not yet
+merged here. Verify nested updates against the deployed server before relying on them.
+The existing `@Federation` nested-read behavior is unchanged. The typed client remains
+experimental: test it with the target model and server, particularly expanded relationships,
+search/sort binding, caller authorization and upstream failures. Some search values (including
+commas and operator characters) cannot be represented safely and are rejected.
+
+Run the focused checks with `./gradlew :micronaut:micronaut-core:federationTest` and
+`./gradlew :spring:spring-core:federationProtocolTest`. Each engine also has a
+`federationIntegrationTest` task for its real generated API and PostgreSQL; these require
+Docker and Java 21.
+For Docker daemons rejecting the Testcontainers client's older API, pass
+`-PdockerApiVersion=1.40` and configure `DOCKER_HOST` if needed.
+
 ## Developing and releasing
 
 Use Java 25 and the checked-in Gradle 9.9.3 wrapper. `./gradlew publishToMavenLocal`

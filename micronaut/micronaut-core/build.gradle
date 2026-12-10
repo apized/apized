@@ -2,8 +2,41 @@ plugins {
   id "io.micronaut.library" version "${micronautGradlePluginVersion}"
 }
 
-tasks.named('test') {
+tasks.named('test', Test) {
   useJUnitPlatform()
+  doFirst {
+    systemProperty 'processorTestClasspath', sourceSets.test.runtimeClasspath.asPath
+  }
+}
+
+tasks.register('federationTest', Test) {
+  doFirst {
+    systemProperty 'processorTestClasspath', sourceSets.test.runtimeClasspath.asPath
+  }
+  description = 'Runs the focused federation service and HTTP client tests.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter {
+    includeTestsMatching 'org.apized.micronaut.FederatedProcessorSpec'
+    includeTestsMatching 'org.apized.micronaut.FederatedModelServiceSpec'
+    includeTestsMatching 'org.apized.micronaut.MicronautModelClientSpec'
+    includeTestsMatching 'org.apized.micronaut.RemoteMutationSerializationSpec'
+    includeTestsMatching 'org.apized.micronaut.federation.FederatedServiceConfigurationSpec'
+  }
+}
+
+tasks.register('federationIntegrationTest', Test) {
+  description = 'Runs federated-client integration against the generated API and PostgreSQL.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter { includeTestsMatching 'org.apized.micronaut.GeneratedApiClientIntegrationSpec' }
+  if (project.hasProperty('dockerApiVersion')) {
+    systemProperty 'api.version', project.property('dockerApiVersion')
+  }
 }
 
 dependencies {

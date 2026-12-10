@@ -27,6 +27,31 @@ import java.util.UUID;
 public class SecurityContext {
   private User user;
   private String token;
+  @Getter(lombok.AccessLevel.NONE)
+  @Setter(lombok.AccessLevel.NONE)
+  private User authenticatedUser;
+  @Getter(lombok.AccessLevel.NONE)
+  @Setter(lombok.AccessLevel.NONE)
+  private String authenticatedToken;
+  @Getter(lombok.AccessLevel.NONE)
+  @Setter(lombok.AccessLevel.NONE)
+  private UUID authenticatedUserId;
+
+  /** Bind a credential to the identity returned by the authentication resolver. */
+  public void setAuthenticated(User user, String token) {
+    this.user = user;
+    this.token = token;
+    this.authenticatedUser = user;
+    this.authenticatedToken = token;
+    this.authenticatedUserId = user == null ? null : user.getId();
+  }
+
+  /** Only return a credential while the authenticated identity is still effective. */
+  public String getDelegatedToken() {
+    return user != null && user == authenticatedUser && authenticatedUserId != null
+      && authenticatedUserId.equals(user.getId()) && token != null && token.equals(authenticatedToken)
+      ? token : null;
+  }
 
   public User getUser() {
     if (user == null) {

@@ -71,6 +71,8 @@ apized:
     - /health.*
     - /swagger.*
   federation:
+    remote-test:
+      base-url: http://localhost:1
     auth:
       base-url: ${AUTH_API:`https://auth.apized.com`}
     catalogopolis:

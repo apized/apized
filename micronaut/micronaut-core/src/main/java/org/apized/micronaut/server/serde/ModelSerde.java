@@ -43,6 +43,8 @@ import org.apized.core.mvc.ModelService;
 import org.apized.core.security.annotation.Owner;
 import org.apized.core.tracing.Traced;
 import org.apized.micronaut.federation.FederationResolver;
+import org.apized.micronaut.federation.RemoteResponseContext;
+import org.apized.micronaut.federation.RemoteRequestContext;
 import org.apized.micronaut.server.ModelResolver;
 import org.apized.micronaut.server.mvc.ProxyRegistry;
 
@@ -69,6 +71,9 @@ public class ModelSerde implements Serde<Model> {
   })
   public Model deserialize(@NonNull Decoder decoder, @NonNull DecoderContext context, Argument<? super Model> type) throws IOException {
     BeanIntrospection<? super Model> introspection = BeanIntrospection.getIntrospection(type.getType());
+    if (RemoteResponseContext.isActive()) {
+      return deserializeRemote(decoder, context, introspection);
+    }
     // Capture the addressed record before parsing: nested members of the same type
     // clear their scope from the request while they are read.
     UUID selfId = ApizedContext.getRequest().getPathVariables().get(StringHelper.uncapitalize(type.getTypeString(true)));
@@ -228,13 +233,20 @@ public class ModelSerde implements Serde<Model> {
     @Traced.Attribute(key = "serde.entity", arg = "type")
   })
   public void serialize(Encoder encoder, @NonNull EncoderContext context, @NonNull Argument<? extends Model> type, @NonNull Model value) throws IOException {
+    boolean remote = RemoteRequestContext.isActive();
+    if (remote && !RemoteRequestContext.enter(value)) {
+      if (value.getId() == null) throw new IOException("Cannot serialize cyclic remote model without an id");
+      encoder.encodeString(value.getId().toString());
+      return;
+    }
+    try {
     encoder.encodeObject(type);
     BeanWrapper<Model> wrapper = BeanWrapper.getWrapper(value);
 
     String path = encoder.currentPath().replaceAll("^/", "").replaceAll("/\\d+", "");
-    Map<String, Object> fields = ApizedContext.getRequest().getFields();
-    Map<String, Object> search = ApizedContext.getRequest().getSearch();
-    Map<String, Object> sort = ApizedContext.getRequest().getSort();
+    Map<String, Object> fields = RemoteRequestContext.isActive() ? Map.of() : ApizedContext.getRequest().getFields();
+    Map<String, Object> search = RemoteRequestContext.isActive() ? Map.of() : ApizedContext.getRequest().getSearch();
+    Map<String, Object> sort = RemoteRequestContext.isActive() ? Map.of() : ApizedContext.getRequest().getSort();
     if (!path.isBlank()) {
       for (String it : path.split("/")) {
         fields = (Map<String, Object>) fields.getOrDefault(it, new HashMap<>());
@@ -247,16 +259,21 @@ public class ModelSerde implements Serde<Model> {
     Collection<BeanProperty<Model, Object>> properties = wrapper.getBeanProperties().stream()
       .filter(p -> !p.getAnnotationMetadata().hasAnnotation(JsonIgnore.class))
       .filter(p ->
-        !p.getAnnotationMetadata().hasAnnotation(JsonProperty.class)
+        (remote && p.getName().equals("id")) || !p.getAnnotationMetadata().hasAnnotation(JsonProperty.class)
           || !p.getAnnotationMetadata().getAnnotation(JsonProperty.class)
           .enumValue("access", JsonProperty.Access.class)
           .get()
-          .equals(JsonProperty.Access.WRITE_ONLY)
+          .equals(RemoteRequestContext.isActive() ? JsonProperty.Access.READ_ONLY : JsonProperty.Access.WRITE_ONLY)
       )
+      .filter(p -> !remote || !RemoteRequestContext.isUpdate() || p.getName().equals("id") || value._getModelMetadata().getTouched().contains(p.getName()))
       .filter(p -> p.getName().equals("id") || finalFields.isEmpty() || finalFields.containsKey("*") || finalFields.containsKey(p.getName()))
       .toList();
 
     for (BeanProperty<? extends Model, Object> property : properties) {
+      if (RemoteRequestContext.isActive() && !RemoteRequestContext.isUpdate() && Collection.class.isAssignableFrom(property.getType())
+        && wrapper.getProperty(property.getName(), Object.class).isEmpty()) {
+        continue;
+      }
       encoder.encodeKey(property.getName());
 
       boolean isCollection = Collection.class.isAssignableFrom(property.getType());
@@ -265,7 +282,7 @@ public class ModelSerde implements Serde<Model> {
 
       Object val;
       AnnotationValue<Federation> federation = property.getAnnotation(Federation.class);
-      if (federation != null) {
+      if (federation != null && !RemoteRequestContext.isActive()) {
         Map<String, Object> subFields = (Map<String, Object>) Optional.ofNullable(fields.get(property.getName())).orElse(Map.of());
         if (isCollection) {
           subType = Argument.of(Map.class, String.class, Object.class);
@@ -310,7 +327,7 @@ public class ModelSerde implements Serde<Model> {
         if (isCollection) {
           encoder.encodeArray(property.asArgument());
           for (Object subVal : (Collection<?>) val) {
-            if (isModel && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
+            if (isModel && !RemoteRequestContext.isActive() && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
               encoder.encodeString(((Model) subVal).getId().toString());
             } else {
               defaultSerialize(encoder, context, subType, subVal);
@@ -318,7 +335,7 @@ public class ModelSerde implements Serde<Model> {
           }
           encoder.finishStructure();
         } else {
-          if (isModel && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
+          if (isModel && !RemoteRequestContext.isActive() && (!fields.containsKey(property.getName()) || ((Map<?, ?>) fields.get(property.getName())).isEmpty())) {
             encoder.encodeString(((Model) val).getId().toString());
           } else {
             defaultSerialize(encoder, context, Argument.of(val.getClass()), val);
@@ -330,6 +347,9 @@ public class ModelSerde implements Serde<Model> {
     }
 
     encoder.finishStructure();
+    } finally {
+      if (remote) RemoteRequestContext.leave(value);
+    }
   }
 
   private Argument<?> getSubType(BeanProperty<? extends Model, Object> beanProperty, boolean isCollection) {
@@ -340,6 +360,36 @@ public class ModelSerde implements Serde<Model> {
       subType = beanProperty.asArgument();
     }
     return subType;
+  }
+
+  private Model deserializeRemote(Decoder decoder, DecoderContext context, BeanIntrospection<? super Model> introspection) throws IOException {
+    Model model = (Model) introspection.getConstructor().instantiate();
+    String id = null;
+    try {
+      id = decoder.decodeString();
+    } catch (IOException notString) {
+      // The decoder remains positioned on an object when decodeString cannot consume it.
+    }
+    if (id != null) {
+      try {
+        model.setId(UUID.fromString(id));
+      } catch (IllegalArgumentException e) {
+        throw new IOException("Invalid remote model reference", e);
+      }
+      return model;
+    }
+    BeanWrapper<Model> wrapper = BeanWrapper.getWrapper(model);
+    String key;
+    while ((key = decoder.decodeKey()) != null) {
+      Optional<? extends BeanProperty<? super Model, Object>> property = introspection.getProperty(key);
+      if (property.isPresent() && !property.get().isReadOnly() && !property.get().hasAnnotation(JsonIgnore.class)) {
+        wrapper.setProperty(key, defaultDeserialize(decoder, context, property.get()));
+      } else {
+        decoder.skipValue();
+      }
+    }
+    decoder.close();
+    return model;
   }
 
   @SuppressWarnings({ "unchecked", "rawtypes" })

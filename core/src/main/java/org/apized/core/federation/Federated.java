@@ -28,4 +28,19 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @Retention(RUNTIME)
 @Serdeable
 public @interface Federated {
+  /**
+   * @return The slug of the API this references
+   */
+  String value() default "";
+
+  /**
+   * @return The type this is referencing
+   */
+  String type() default "";
+
+  /**
+   *
+   * @return the url for this model
+   */
+  String uri() default "";
 }
