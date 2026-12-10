@@ -35,6 +35,8 @@ public class RelationshipOperationsImpl implements RelationshipOperations {
         Collection<Model> values = (Collection<Model>) wrapper.getProperty(property.getName(), Collection.class).orElse(null);
         if (values == null) return;
         Class<? extends Model> targetType = (Class<? extends Model>) property.asArgument().getTypeParameters()[0].getType();
+        // A NO_OP member is a plain link: the plan only persists CREATE, UPDATE and DELETE
+        // targets, so replacing one with a managed reference cannot lose a scheduled write.
         var normalized = values.stream().map(value -> value.getId() != null && value._getModelMetadata().getAction() == Action.NO_OP
           ? entityManager.getReference(targetType, value.getId()) : value).toList();
         // Use a replacement collection: callers may provide immutable lists, and the

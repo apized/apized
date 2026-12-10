@@ -107,3 +107,25 @@ Feature: Mixed relationship updates
     Then the response status is 200
     And the response contains
       | total | 2 |
+
+  Scenario: A nested target that carries changes is updated through its owner
+    Given I create a shapeTag as first with
+      | name | Nested original |
+    And the request succeeds
+    And I create a shapeArticle as article with
+      | name | Nested owner |
+      | tags | ['${first.id}'] |
+    And the request succeeds
+    When I update a shapeArticle with id ${article.id} from shape-article-update-tag.json
+    Then the request succeeds
+    And the responses are expanded to contain tags
+    When I get a shapeArticle with id ${article.id}
+    Then the response status is 200
+    And the response path "tags" contains 1 element
+    And the response path "tags" contains element with
+      | id | ${first.id} |
+      | name | Renamed through article |
+    When I get a shapeTag with id ${first.id}
+    Then the response status is 200
+    And the response contains
+      | name | Renamed through article |
