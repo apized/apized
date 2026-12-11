@@ -217,11 +217,25 @@ annotation processor reports this as a build warning.
   runtime invokes reflectively when any OTLP message is constructed. This covers the OTLP
   metrics registry, which this module declares as an `api` dependency.
 
-Verified with a native build and a real database: OTLP metrics publishing and Flyway
-startup with `OTEL_ENABLED=true`, no application-side registration required. Trace export
-on native has not been exercised; if it fails with `MissingReflectionRegistrationError`,
-the missing class belongs in this module's `reflect-config.json` rather than in every
-consumer.
+Verified with native builds, a real database and `OTEL_ENABLED=true`, without any
+application-side registration:
+
+- metrics: registry initialises and publishes on its push interval
+- logs: export is attempted and the payload is serialised
+- traces: spans are serialised and export is initiated
+
+The trace check stops at the network boundary — a payload that fails to serialise would
+throw a `MissingReflectionRegistrationError` before any connection is attempted, so a
+connection failure proves serialisation succeeded. It does not prove delivery into a
+backend; treat that as a deployment check.
+
+To verify export paths, point the endpoint at a closed port. A live collector can be
+silent — one that ships to a backend and logs nothing about received data makes "no
+errors in the application log" a false pass. A closed port turns every signal into a
+visible failure, including metrics, which only export on their push interval.
+
+If a future path fails with `MissingReflectionRegistrationError`, the missing class
+belongs in this module's `reflect-config.json` rather than in every consumer.
 
 ## Developing and releasing
 
