@@ -62,6 +62,9 @@ public class ApizedSpringPlugin implements Plugin<Project> {
         project.getDependencies().add("compileOnly", "org.projectlombok:lombok:1.18.48");
       });
 
+      // Declared before the remote repository so a local publication of the same version wins;
+      // otherwise a stale remote snapshot silently shadows a fresh mavenLocal build.
+      project.getRepositories().mavenLocal();
       project.getRepositories().maven(r -> {
         r.setName("Apized GitHub Repository");
         r.setUrl("https://maven.pkg.github.com/apized/apized");

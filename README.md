@@ -135,6 +135,42 @@ dependencies {
 
 Without it the generated document contains only the app module's own routes.
 
+### Alternative: generate ahead of compilation
+
+A single module also works if the CRUD sources exist before `compileJava` runs,
+so nothing is postponed. Run the processor in a generation-only pass, then
+compile normally with generation disabled:
+
+```groovy
+def apizedSources = layout.buildDirectory.dir('apized/generated')
+
+tasks.register('apizedGenerate', JavaCompile) {
+  source = fileTree('src/main/java')          // original sources only
+  classpath = sourceSets.main.compileClasspath
+  destinationDirectory.set(layout.buildDirectory.dir('apized/proc-only'))
+  options.annotationProcessorPath = configurations.annotationProcessor
+  options.generatedSourceOutputDirectory.set(apizedSources)
+  options.compilerArgs += [
+    '-proc:only',
+    '-processor', 'org.apized.micronaut.processor.AnnotationProcessor',
+    "-Aapized.properties=${file('apized.properties').absolutePath}"
+  ]
+}
+
+sourceSets.main.java.srcDir(apizedSources)
+
+tasks.named('compileJava') {
+  dependsOn 'apizedGenerate'
+  options.compilerArgumentProviders.add(
+    { ['-Aapized.generate=false'] } as CommandLineArgumentProvider)
+}
+```
+
+The generated CRUD controllers are then part of the same compilation, so they
+appear in the OpenAPI document without `@OpenAPIInclude`, and the module split
+is not required. The `-proc:only` pass only parses sources, so the extra cost is
+small; both tasks stay up to date between builds.
+
 ## Developing and releasing
 
 Use Java 25 and the checked-in Gradle 9.9.3 wrapper. `./gradlew publishToMavenLocal`

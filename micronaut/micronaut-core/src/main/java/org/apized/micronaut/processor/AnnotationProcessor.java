@@ -36,6 +36,7 @@ import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
+import javax.annotation.processing.SupportedOptions;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.*;
 import javax.lang.model.type.DeclaredType;
@@ -56,6 +57,7 @@ import java.util.stream.Collectors;
 
 @SuppressWarnings({ "unused", "rawtypes", "ResultOfMethodCallIgnored", "DataFlowIssue", "unchecked" })
 @SupportedAnnotationTypes("org.apized.*")
+@SupportedOptions({"apized.generate", "apized.properties"})
 public class AnnotationProcessor extends AbstractProcessor {
   @Override
   public SourceVersion getSupportedSourceVersion() {
@@ -75,8 +77,23 @@ public class AnnotationProcessor extends AbstractProcessor {
     }
   }
 
+  /**
+   * Set to {@code false} when sources are generated ahead of compilation, so a compile-only pass
+   * does not attempt to recreate files that are already inputs of the current compilation.
+   */
+  private boolean generationEnabled = true;
+
+  @Override
+  public synchronized void init(ProcessingEnvironment processingEnv) {
+    super.init(processingEnv);
+    generationEnabled = !"false".equalsIgnoreCase(processingEnv.getOptions().get("apized.generate"));
+  }
+
   @Override
   public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
+    if (!generationEnabled) {
+      return false;
+    }
     if (isInitialized()) {
       List<? extends Element> entities = processApis(roundEnv);
       processFederations(roundEnv);
@@ -597,9 +614,12 @@ public class AnnotationProcessor extends AbstractProcessor {
     Map<String, Object> bindings = new HashMap<>();
     Properties prop = new Properties();
     try {
-      prop.load(new FileInputStream(Paths.get(
-        processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", "apized.properties").toUri()
-      ).toString().replaceAll("/build/classes/java/(main|test)", "")));
+      // A generation-only pass writes elsewhere than CLASS_OUTPUT, so allow an explicit location.
+      String configured = processingEnv.getOptions().get("apized.properties");
+      String location = configured != null
+        ? configured
+        : processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", "apized.properties").toUri().getPath();
+      prop.load(new FileInputStream(Path.of(location.replaceAll("/build/classes/java/(main|test)", "")).toFile()));
     } catch (IOException e) {
       prop.setProperty("dialect", "ANSI");
     }
