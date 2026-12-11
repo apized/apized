@@ -201,6 +201,22 @@ the framework's, which changes responses: relations are expanded into nested obj
 instead of ids, and an empty relation is omitted instead of returned as `[]`. The
 annotation processor reports this as a build warning.
 
+## Native images
+
+`micronaut-tracing` ships the reachability metadata Native Image needs for OTLP:
+
+- logs exporter (`io.opentelemetry.exporter.otlp.logs.OtlpGrpcLogExporterBuilder`) and the
+  framework appender
+- `com.google.protobuf.ExtensionRegistry` and `ExtensionRegistryLite`, which the protobuf
+  runtime invokes reflectively when any OTLP message is constructed. This covers the OTLP
+  metrics registry, which this module declares as an `api` dependency.
+
+Verified with a native build and a real database: OTLP metrics publishing and Flyway
+startup with `OTEL_ENABLED=true`, no application-side registration required. Trace export
+on native has not been exercised; if it fails with `MissingReflectionRegistrationError`,
+the missing class belongs in this module's `reflect-config.json` rather than in every
+consumer.
+
 ## Developing and releasing
 
 Use Java 25 and the checked-in Gradle 9.9.3 wrapper. `./gradlew publishToMavenLocal`
