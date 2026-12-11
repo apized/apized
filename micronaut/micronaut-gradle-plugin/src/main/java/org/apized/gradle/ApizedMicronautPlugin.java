@@ -21,13 +21,23 @@ import io.micronaut.gradle.MicronautExtension;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.file.Directory;
 import org.gradle.api.plugins.JavaPlugin;
+import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.Provider;
+import org.gradle.api.tasks.SourceSet;
+import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.testing.Test;
+import org.gradle.process.CommandLineArgumentProvider;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 
 
 /**
@@ -123,6 +133,8 @@ public class ApizedMicronautPlugin implements Plugin<Project> {
       project.getDependencies().add("runtimeOnly", "io.micronaut.sql:micronaut-jdbc-hikari");
       project.getDependencies().add("runtimeOnly", "io.micronaut.flyway:micronaut-flyway");
 
+      configureAheadOfCompilationGeneration(project);
+
       switch (Dialect.valueOf(apizedProperties.getProperty("dialect", "ANSI"))) {
         case H2 -> project.getDependencies().add("runtimeOnly", "com.h2database:h2");
         case MYSQL -> {
@@ -143,6 +155,80 @@ public class ApizedMicronautPlugin implements Plugin<Project> {
       }
     } catch (IOException e) {
       throw new GradleException(e.getMessage());
+    }
+  }
+
+  /**
+   * Generates apized sources in a pass of their own before {@code compileJava}.
+   * <p>
+   * A handwritten controller that injects a generated type makes Micronaut postpone it, and the
+   * OpenAPI processor aborts when it writes the document with a postponed element pending. Producing
+   * the generated sources first means nothing is postponed during compilation. Enabled when the
+   * OpenAPI processor is declared, or explicitly through {@code -Papized.generateAheadOfCompilation}.
+   */
+  private void configureAheadOfCompilationGeneration(Project project) {
+    project.getPlugins().withType(JavaPlugin.class, plugin -> project.afterEvaluate(p -> {
+      String override = (String) p.findProperty("apized.generateAheadOfCompilation");
+      boolean enabled = override != null ? Boolean.parseBoolean(override) : usesOpenApiProcessor(p);
+      if (!enabled) {
+        return;
+      }
+
+      SourceSet main = p.getExtensions().getByType(JavaPluginExtension.class)
+        .getSourceSets().getByName(SourceSet.MAIN_SOURCE_SET_NAME);
+      // Captured before the generated directory joins the source set, so the pass cannot read its own output.
+      Set<File> declaredSources = new LinkedHashSet<>(main.getJava().getSrcDirs());
+
+      Provider<Directory> generated = p.getLayout().getBuildDirectory().dir("apized/generated");
+      Provider<Directory> scratch = p.getLayout().getBuildDirectory().dir("apized/proc-only");
+      File apizedProperties = p.file("apized.properties");
+
+      p.getTasks().register("apizedGenerateSources", JavaCompile.class, task -> {
+        task.setGroup("apized");
+        task.setDescription("Generates apized sources ahead of compilation.");
+        task.setSource(declaredSources.stream()
+          .filter(File::exists)
+          .map(dir -> p.fileTree(dir, spec -> spec.include("**/*.java")))
+          .toList());
+        task.setClasspath(main.getCompileClasspath());
+        task.getDestinationDirectory().set(scratch);
+        task.getOptions().setAnnotationProcessorPath(
+          p.getConfigurations().getByName(JavaPlugin.ANNOTATION_PROCESSOR_CONFIGURATION_NAME));
+        task.getOptions().getGeneratedSourceOutputDirectory().set(generated);
+
+        List<String> arguments = new ArrayList<>(List.of(
+          "-proc:only",
+          "-processor", "org.apized.micronaut.processor.AnnotationProcessor"
+        ));
+        if (apizedProperties.exists()) {
+          // The pass writes elsewhere than CLASS_OUTPUT, so the processor cannot find the file on its own.
+          arguments.add("-Aapized.properties=" + apizedProperties.getAbsolutePath());
+        }
+        task.getOptions().getCompilerArgs().addAll(arguments);
+        task.onlyIf(it -> !((JavaCompile) it).getSource().isEmpty());
+      });
+
+      main.getJava().srcDir(generated);
+
+      p.getTasks().named(JavaPlugin.COMPILE_JAVA_TASK_NAME, JavaCompile.class, compile -> {
+        compile.dependsOn("apizedGenerateSources");
+        // A provider, not compilerArgs: the micronaut plugin replaces that list after this runs.
+        compile.getOptions().getCompilerArgumentProviders().add(new ApizedGenerationDisabledArgument());
+      });
+    }));
+  }
+
+  private boolean usesOpenApiProcessor(Project project) {
+    return project.getConfigurations()
+      .getByName(JavaPlugin.ANNOTATION_PROCESSOR_CONFIGURATION_NAME)
+      .getDependencies().stream()
+      .anyMatch(dependency -> "io.micronaut.openapi".equals(dependency.getGroup()));
+  }
+
+  private static final class ApizedGenerationDisabledArgument implements CommandLineArgumentProvider {
+    @Override
+    public Iterable<String> asArguments() {
+      return List.of("-Aapized.generate=false");
     }
   }
 }

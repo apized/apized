@@ -135,55 +135,26 @@ dependencies {
 
 Without it the generated document contains only the app module's own routes.
 
-### Alternative: generate ahead of compilation
+### Generating ahead of compilation
 
-A single module also works if the CRUD sources exist before `compileJava` runs,
-so nothing is postponed. Run the processor in a generation-only pass, then
-compile normally with generation disabled:
+With the OpenAPI processor on the annotation processor path, the Gradle plugin
+generates the CRUD sources in a pass of its own before `compileJava`. Nothing is
+processor-generated during the real compilation, so no controller is postponed,
+the OpenAPI document contains the generated endpoints without `@OpenAPIInclude`,
+and the module split above is not needed.
 
-```groovy
-def apizedSources = layout.buildDirectory.dir('apized/generated')
+This is automatic: it activates when `io.micronaut.openapi` is declared on the
+`annotationProcessor` configuration. Control it explicitly with
+`-Papized.generateAheadOfCompilation=true|false`. The extra pass only parses
+sources, and both tasks stay up to date between builds.
 
-tasks.register('apizedGenerate', JavaCompile) {
-  source = fileTree('src/main/java')          // original sources only
-  classpath = sourceSets.main.compileClasspath
-  destinationDirectory.set(layout.buildDirectory.dir('apized/proc-only'))
-  options.annotationProcessorPath = configurations.annotationProcessor
-  options.generatedSourceOutputDirectory.set(apizedSources)
-  options.compilerArgs += [
-    '-proc:only',
-    '-processor', 'org.apized.micronaut.processor.AnnotationProcessor',
-    "-Aapized.properties=${file('apized.properties').absolutePath}"
-  ]
-}
-
-sourceSets.main.java.srcDir(apizedSources)
-
-tasks.named('compileJava') {
-  dependsOn 'apizedGenerate'
-  options.compilerArgumentProviders.add(
-    { ['-Aapized.generate=false'] } as CommandLineArgumentProvider)
-}
-```
-
-The generated CRUD controllers are then part of the same compilation, so they
-appear in the OpenAPI document without `@OpenAPIInclude`, and the module split
-is not required. The `-proc:only` pass only parses sources, so the extra cost is
-small; both tasks stay up to date between builds.
-
-Points that matter when adapting this:
-
-- `-processor` restricts the generation pass to the framework processor alone. Other
-  processors on the annotation processor path, including `micronaut-openapi`, are not
-  run there, so the generation pass cannot hit the postponement it would otherwise cause.
-- `source` must be the original sources only (`fileTree('src/main/java')`). Using
-  `sourceSets.main.java` after adding the generated directory makes the pass read its
-  own output and fail with "Attempt to recreate a file".
-- Set the argument on `compileJava` through a `CommandLineArgumentProvider`; the
-  `micronaut` plugin replaces `options.compilerArgs`, so `+=` there is silently lost.
-- Pass `-Aapized.properties` explicitly. The generation pass writes somewhere other
-  than `CLASS_OUTPUT`, so the usual lookup for `apized.properties` would miss and the
-  dialect would fall back to `ANSI`.
+The task it registers is `apizedGenerateSources`. If you must wire it yourself —
+an older plugin version, or a build that does not apply this plugin — the four
+details that matter are: restrict the pass with `-processor`, feed it only the
+original sources, disable generation during the main compile through a
+`CommandLineArgumentProvider` (the micronaut plugin replaces `compilerArgs`), and
+pass `-Aapized.properties` explicitly because that pass writes elsewhere than
+`CLASS_OUTPUT` and would otherwise fall back to the `ANSI` dialect.
 
 ## Model annotations
 
