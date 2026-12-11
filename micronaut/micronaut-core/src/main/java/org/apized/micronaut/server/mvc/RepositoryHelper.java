@@ -19,6 +19,7 @@ package org.apized.micronaut.server.mvc;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanProperty;
+import io.micronaut.core.type.Argument;
 import io.micronaut.data.annotation.Join;
 import io.micronaut.data.annotation.TypeDef;
 import io.micronaut.data.jdbc.runtime.JdbcOperations;
@@ -98,27 +99,37 @@ public abstract class RepositoryHelper {
       termLoop:
       for (SearchTerm searchTerm : search) {
         BeanIntrospection<Object> fieldClassIntrospection = (BeanIntrospection<Object>) introspection;
-        String field = searchTerm.getField();
         Object value = searchTerm.getValue();
         From from = root;
 
-        while (field.contains(".")) {
-          List<String> split = List.of(searchTerm.getField().split("\\."));
-          Optional<BeanProperty<Object, Object>> property = fieldClassIntrospection.getProperty(split.get(0));
+        List<String> path = new ArrayList<>(List.of(searchTerm.getField().split("\\.")));
+
+        while (path.size() > 1) {
+          String head = path.get(0);
+          Optional<BeanProperty<Object, Object>> property = fieldClassIntrospection.getProperty(head);
 
           if (property.isEmpty()) {
             continue termLoop;
           }
 
-          from = ((PersistentEntityFrom<?, ?>) root).join(split.get(0), Join.Type.INNER);
-          field = split.get(1);
+          Optional<BeanIntrospection<Object>> relationship = relationshipTarget(property.get());
 
-          if (Model.class.isAssignableFrom(property.get().getType())) {
-            fieldClassIntrospection = BeanIntrospection.getIntrospection(property.get().getType());
-          } else {
+          if (relationship.isPresent()) {
+            from = ((PersistentEntityFrom<?, ?>) from).join(head, Join.Type.INNER);
+            fieldClassIntrospection = relationship.get();
+            path.remove(0);
+          } else if (isJsonMetadataColumn(property.get())) {
             break;
+          } else {
+            throw new BadRequestException(String.format(
+              "Invalid search field '%s': '%s' is not a relationship",
+              searchTerm.getField(),
+              head
+            ));
           }
         }
+
+        String field = path.get(0);
 
         if (fieldClassIntrospection.getProperty(field).isPresent()) {
           if (fieldClassIntrospection.getProperty(field).get().getAnnotationMetadata().hasAnnotation(TypeDef.class)) {
@@ -192,6 +203,31 @@ public abstract class RepositoryHelper {
       return null;
     };
     return spec;
+  }
+
+  /**
+   * The introspection of the model a search path can step into. A property holds a relationship
+   * either directly or through a collection, and a collection has to be entered through its
+   * element type.
+   */
+  @SuppressWarnings("unchecked")
+  private static Optional<BeanIntrospection<Object>> relationshipTarget(BeanProperty<?, ?> property) {
+    Class<?> type = property.getType();
+    if (Collection.class.isAssignableFrom(type)) {
+      type = property.asArgument().getFirstTypeVariable().map(Argument::getType).orElse(null);
+    }
+    if (type == null || !Model.class.isAssignableFrom(type)) {
+      return Optional.empty();
+    }
+    return Optional.of((BeanIntrospection<Object>) BeanIntrospection.getIntrospection(type));
+  }
+
+  private static boolean isJsonMetadataColumn(BeanProperty<?, ?> property) {
+    if (!property.getAnnotationMetadata().hasAnnotation(TypeDef.class)) {
+      return false;
+    }
+    AnnotationValue<TypeDef> typeDef = property.getAnnotation(TypeDef.class);
+    return Objects.requireNonNull(typeDef).enumValue("type", DataType.class).orElse(DataType.STRING).equals(DataType.JSON);
   }
 
   private static <T extends Model> void ansiMetadataQuery(Root<T> root, CriteriaBuilder builder, List<Predicate> criteria, Object value, From from, List<String> split, BeanProperty<Object, Object> property) {
