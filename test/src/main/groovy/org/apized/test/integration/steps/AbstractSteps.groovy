@@ -26,7 +26,16 @@ abstract class AbstractSteps {
   static IntegrationContext context
 
   @SuppressWarnings(['GroovyAssignabilityCheck', 'GrEqualsBetweenInconvertibleTypes'])
-  def verifyElementMatches(Object obj, Map<String, Object> match) {
+  def verifyElementMatches(Object obj, Object match) {
+    // A list of references can be compared against expected ids: the actual item is a map
+    // whenever the response is expanded, so match on its id instead of failing to dispatch.
+    if (!(match instanceof Map)) {
+      if (obj instanceof Map && obj.containsKey('id')) {
+        return verifyPrimitiveMatches(obj.id, match)
+      }
+      return verifyPrimitiveMatches(obj, match)
+    }
+
     boolean matches = true
     match.each {
 
