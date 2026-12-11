@@ -39,6 +39,10 @@ tasks.register('generateResources') {
   ext {
     propFile = file("$buildDir/generated/apized.properties")
   }
+  // Declare the generated content as inputs; without these the task stays up-to-date
+  // after a version bump and the plugin declares a stale apized version to consumers.
+  inputs.property('version', project.provider { project.version.toString() })
+  inputs.property('micronautVersion', project.provider { project.micronautVersion.toString() })
   outputs.file propFile
   doLast {
     mkdir propFile.parentFile
