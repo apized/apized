@@ -171,6 +171,20 @@ appear in the OpenAPI document without `@OpenAPIInclude`, and the module split
 is not required. The `-proc:only` pass only parses sources, so the extra cost is
 small; both tasks stay up to date between builds.
 
+Points that matter when adapting this:
+
+- `-processor` restricts the generation pass to the framework processor alone. Other
+  processors on the annotation processor path, including `micronaut-openapi`, are not
+  run there, so the generation pass cannot hit the postponement it would otherwise cause.
+- `source` must be the original sources only (`fileTree('src/main/java')`). Using
+  `sourceSets.main.java` after adding the generated directory makes the pass read its
+  own output and fail with "Attempt to recreate a file".
+- Set the argument on `compileJava` through a `CommandLineArgumentProvider`; the
+  `micronaut` plugin replaces `options.compilerArgs`, so `+=` there is silently lost.
+- Pass `-Aapized.properties` explicitly. The generation pass writes somewhere other
+  than `CLASS_OUTPUT`, so the usual lookup for `apized.properties` would miss and the
+  dialect would fall back to `ANSI`.
+
 ## Model annotations
 
 Do not declare `@Serdeable` on an `@Apized` model. `@Apized` already implies it, and
