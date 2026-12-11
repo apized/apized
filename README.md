@@ -89,7 +89,13 @@ Three different problems all present as `Could not find org.apized:…`:
 2. the version genuinely does not exist;
 3. the version was published moments ago and is still propagating — CI publishes
    on the release tag, so a fresh release can 404 for a while after the tag exists.
-   Retry once the workflow for that tag completes.
+   The Gradle plugin marker and the libraries propagate separately, so a consumer
+   can resolve the plugin and still fail on the first library it asks for. Both
+   clear on retry; expect minutes, not seconds.
+
+Use a real resolution probe when checking, not `dependencies` with `-q`: that
+combination can hide a failed task and read as success. Compiling a module and
+checking the exit code is reliable.
 
 Gradle's "Searched in" list only names repositories where that artifact was
 looked for and not found, so a missing entry does not prove the repository is
