@@ -77,12 +77,23 @@ repositories {
 }
 ```
 
-Reading packages requires a token with the `read:packages` scope; a token without
-it fails with "Could not find …", the same message as a missing artifact, so check
-the scope before investigating versions. When a module does not apply an Apized
-plugin — or when `settings.gradle` declares `dependencyResolutionManagement` with
-`PREFER_SETTINGS`, which makes Gradle ignore project-level repositories — the
-repository has to be declared in that build directly.
+Reading packages requires a token with the `read:packages` scope. When a module
+does not apply an Apized plugin — or when `settings.gradle` declares
+`dependencyResolutionManagement` with `PREFER_SETTINGS`, which makes Gradle ignore
+project-level repositories — the repository has to be declared in that build
+directly.
+
+Three different problems all present as `Could not find org.apized:…`:
+
+1. the token is missing or lacks `read:packages`;
+2. the version genuinely does not exist;
+3. the version was published moments ago and is still propagating — CI publishes
+   on the release tag, so a fresh release can 404 for a while after the tag exists.
+   Retry once the workflow for that tag completes.
+
+Gradle's "Searched in" list only names repositories where that artifact was
+looked for and not found, so a missing entry does not prove the repository is
+absent from the build; inspect `repositories` instead.
 
 ## Micronaut relationship cascade restriction
 
