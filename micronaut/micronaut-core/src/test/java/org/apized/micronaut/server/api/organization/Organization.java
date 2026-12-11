@@ -16,6 +16,7 @@
 
 package org.apized.micronaut.server.api.organization;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
@@ -37,6 +38,9 @@ import java.util.List;
 public class Organization extends BaseModel {
   @NotBlank
   private String name;
+
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  private String password;
 
   @NotNull
   @OneToOne(mappedBy = "organization")

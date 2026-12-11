@@ -17,6 +17,8 @@
 package org.apized.core;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.beans.BeanWrapper;
@@ -55,7 +57,7 @@ public class ModelMapper {
         for (BeanProperty<Model, Object> field : introspection.getBeanProperties()) {
           boolean ignore = field.getAnnotation(fieldAnnotation) == null && (field.getAnnotation(JsonIgnore.class) != null || field.getAnnotation(ignoreAnnotation) != null);
 
-          if (!ignore) {
+          if (!ignore && !isWriteOnly(field)) {
             List<String> included = new ArrayList<>();
             if (field.getAnnotation(fieldAnnotation) != null) {
               Optional.ofNullable(field.getAnnotation(fieldAnnotation)).ifPresent((annotation -> included.addAll(Arrays.asList(annotation.stringValues("value")))));
@@ -98,14 +100,15 @@ public class ModelMapper {
     if (included.remove("*")) {
       included.addAll(
         subIntrospection.getBeanProperties().stream()
-          .filter(p -> !(p.getAnnotation(JsonIgnore.class) != null || p.getAnnotation(ignoreAnnotation) != null))
+          .filter(p -> !isWriteOnly(p) && !(p.getAnnotation(JsonIgnore.class) != null || p.getAnnotation(ignoreAnnotation) != null))
           .map(Named::getName)
           .toList()
       );
     }
 
     for (String subFieldName : included) {
-      if (subIntrospection.getProperty(subFieldName).isEmpty()) {
+      Optional<BeanProperty<Object, Object>> subField = subIntrospection.getProperty(subFieldName);
+      if (subField.isEmpty() || isWriteOnly(subField.get())) {
         continue;
       }
 
@@ -142,6 +145,11 @@ public class ModelMapper {
       }
     }
     return result;
+  }
+
+  private boolean isWriteOnly(BeanProperty<?, ?> field) {
+    AnnotationValue<JsonProperty> jsonProperty = field.getAnnotation(JsonProperty.class);
+    return field.isWriteOnly() || (jsonProperty != null && jsonProperty.enumValue("access", JsonProperty.Access.class).orElse(JsonProperty.Access.AUTO) == JsonProperty.Access.WRITE_ONLY);
   }
 
   private Object retrieveValueFrom(BeanProperty<Model, Object> field, Object it) {
