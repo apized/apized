@@ -90,6 +90,35 @@ class CascadeValidationSpec extends Specification {
     result.success
   }
 
+  def 'warns when a model redeclares @Serdeable'() {
+    when:
+    def result = compile('''
+      package example;
+      import io.micronaut.serde.annotation.Serdeable;
+      import org.apized.core.model.*;
+      @Serdeable @Apized(layers = {}) class Sample extends BaseModel { }
+    ''')
+
+    then:
+    result.success
+    result.warnings.any {
+      it.contains('example.Sample declares @Serdeable directly') && it.contains('Remove @Serdeable from the model')
+    }
+  }
+
+  def 'does not warn for a model relying on @Apized'() {
+    when:
+    def result = compile('''
+      package example;
+      import org.apized.core.model.*;
+      @Apized(layers = {}) class Sample extends BaseModel { }
+    ''')
+
+    then:
+    result.success
+    result.warnings.every { !it.contains('@Serdeable') }
+  }
+
   private static String model(String member) {
     """
       package example;
@@ -111,7 +140,11 @@ class CascadeValidationSpec extends Specification {
         ['-proc:only', '-classpath', System.getProperty('java.class.path'), '-d', dir.toString(), '-s', dir.toString()], null, [file])
       task.setProcessors([new AnnotationProcessor()])
       def success = task.call()
-      [success: success, messages: diagnostics.diagnostics.findAll { it.kind == Diagnostic.Kind.ERROR }*.getMessage(null)]
+      [
+        success: success,
+        messages: diagnostics.diagnostics.findAll { it.kind == Diagnostic.Kind.ERROR }*.getMessage(null),
+        warnings: diagnostics.diagnostics.findAll { it.kind == Diagnostic.Kind.WARNING }*.getMessage(null)
+      ]
     } finally {
       dir.toFile().deleteDir()
     }
