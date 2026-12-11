@@ -171,6 +171,14 @@ appear in the OpenAPI document without `@OpenAPIInclude`, and the module split
 is not required. The `-proc:only` pass only parses sources, so the extra cost is
 small; both tasks stay up to date between builds.
 
+## Model annotations
+
+Do not declare `@Serdeable` on an `@Apized` model. `@Apized` already implies it, and
+declaring it again makes Micronaut use its own serializer for that model instead of
+the framework's, which changes responses: relations are expanded into nested objects
+instead of ids, and an empty relation is omitted instead of returned as `[]`. The
+annotation processor reports this as a build warning.
+
 ## Developing and releasing
 
 Use Java 25 and the checked-in Gradle 9.9.3 wrapper. `./gradlew publishToMavenLocal`

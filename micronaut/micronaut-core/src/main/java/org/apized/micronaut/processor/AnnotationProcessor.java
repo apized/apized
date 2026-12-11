@@ -307,6 +307,21 @@ public class AnnotationProcessor extends AbstractProcessor {
     return false;
   }
 
+  /**
+   * A model that also declares {@code @Serdeable} directly bypasses the framework serializer for that
+   * type: relations are expanded and empty ones are omitted from responses. The annotation is already
+   * implied by {@code @Apized}, so redeclaring it is always a mistake worth reporting.
+   */
+  private void warnOnRedundantSerdeable(TypeElement model) {
+    if (model.getAnnotationMirrors().stream().noneMatch(a -> annotationName(a).equals("io.micronaut.serde.annotation.Serdeable"))) {
+      return;
+    }
+    processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
+      "Micronaut @Apized model " + model.getQualifiedName() + " declares @Serdeable directly; @Apized already "
+        + "implies it. Declaring it changes response serialization (relations are expanded and empty relations "
+        + "are omitted). Remove @Serdeable from the model.", model);
+  }
+
   private List<? extends Element> processApis(RoundEnvironment roundEnv) {
     List<? extends Element> generated = roundEnv.getElementsAnnotatedWith(Apized.class).stream().filter(it -> {
       if (it.getKind() != ElementKind.CLASS) {
@@ -315,6 +330,7 @@ public class AnnotationProcessor extends AbstractProcessor {
       } else {
         if (!validateCascades((TypeElement) it)) return false;
         if (!validateUnidirectionalManyToMany((TypeElement) it)) return false;
+        warnOnRedundantSerdeable((TypeElement) it);
         Apized annotation = it.getAnnotation(Apized.class);
         Map<String, Object> bindings = getDefaultBindings();
         bindings.put("module", ((PackageElement) it.getEnclosingElement()).getQualifiedName().toString());
