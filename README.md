@@ -58,6 +58,32 @@ Maven consumers can import `org.apized:apized-bom` as a `pom` with `import`
 scope in `dependencyManagement`, using the corresponding Apized release
 version, then declare modules without versions.
 
+### Where releases are published
+
+`org.apized` artifacts are published to GitHub Packages only — they are not on
+Maven Central. A build therefore needs the repository, which the plugins add for
+every module they are applied to:
+
+```groovy
+repositories {
+  maven {
+    name = 'apized'
+    url = 'https://maven.pkg.github.com/apized/apized'
+    credentials {
+      username = System.getenv('GITHUB_ACTOR')
+      password = System.getenv('GITHUB_TOKEN')
+    }
+  }
+}
+```
+
+Reading packages requires a token with the `read:packages` scope; a token without
+it fails with "Could not find …", the same message as a missing artifact, so check
+the scope before investigating versions. When a module does not apply an Apized
+plugin — or when `settings.gradle` declares `dependencyResolutionManagement` with
+`PREFER_SETTINGS`, which makes Gradle ignore project-level repositories — the
+repository has to be declared in that build directly.
+
 ## Micronaut relationship cascade restriction
 
 For Micronaut `@Apized` models, `CascadeType.PERSIST` and `CascadeType.ALL` are
