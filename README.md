@@ -115,6 +115,26 @@ Handwritten controllers then compile against already-compiled generated types
 and OpenAPI generation succeeds. The framework's own test suites do not enable
 the OpenAPI processor, so this constraint is not covered by CI.
 
+The processor only documents controllers it compiles, so generated CRUD
+endpoints from the model module are absent from the document unless they are
+included explicitly:
+
+```java
+// app module, next to the OpenAPI definition
+@OpenAPIInclude(classes = {ProductController.class, OrderController.class})
+public class Application { ... }
+```
+
+`@OpenAPIInclude` needs the annotations on the compile classpath:
+
+```groovy
+dependencies {
+  compileOnly 'io.micronaut.openapi:micronaut-openapi-annotations'
+}
+```
+
+Without it the generated document contains only the app module's own routes.
+
 ## Developing and releasing
 
 Use Java 25 and the checked-in Gradle 9.9.3 wrapper. `./gradlew publishToMavenLocal`
